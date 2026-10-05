@@ -15,7 +15,7 @@ spec:
         app: sandbox
     spec:
       containers:
-      - image:  sandbox:template
+      - image:  sandbox:latest
         imagePullPolicy: IfNotPresent
         name: main-sandbox-container
         resources:
