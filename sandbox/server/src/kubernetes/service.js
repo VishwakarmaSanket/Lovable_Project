@@ -1,18 +1,18 @@
-import { k8sCoreV1Api } from "./config";
+import { k8sCoreV1Api } from "./config.js";
 
 export const createService = async (sandboxID) => {
   const serviceManifest = {
     metadata: {
-      name: `sandbox-service-${sandboxId}`,
+      name: `sandbox-service-${sandboxID}`,
       labels: {
         app: "sandbox",
-        sandboxId: sandboxId,
+        sandboxID: sandboxID,
       },
     },
     spec: {
       selector: {
         app: "sandbox",
-        sandboxId: sandboxId,
+        sandboxID: sandboxID,
       },
       ports: [
         {

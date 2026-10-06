@@ -1,11 +1,12 @@
-import { k8sCoreV1Api } from "./config";
+import { k8sCoreV1Api } from "./config.js";
 
 export async function createPod(sandboxID) {
   const podManifest = {
     metadata: {
-      name: `sandbox-pod-${sandboxId}`,
+      name: `sandbox-pod-${sandboxID}`,
       labels: {
-        sandboxId: sandboxId,
+        app: "sandbox",
+        sandboxID: sandboxID,
       },
     },
     spec: {
@@ -23,7 +24,7 @@ export async function createPod(sandboxID) {
       ],
     },
   };
-  const response = await k8sCoreV1Api.createNamespace({
+  const response = await k8sCoreV1Api.createNamespacedPod({
     namespace: "default",
     body: podManifest,
   });

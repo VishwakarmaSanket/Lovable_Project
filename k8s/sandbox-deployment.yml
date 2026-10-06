@@ -13,7 +13,9 @@ spec:
     metadata:
       labels:
         app: sandbox
+        component: sandbox-server
     spec:
+      serviceAccountName: resource-manager
       containers:
       - image:  sandbox:latest
         imagePullPolicy: IfNotPresent
