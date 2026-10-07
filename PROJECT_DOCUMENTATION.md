@@ -61,7 +61,7 @@ Browser -> Ingress -> router-service -> router
 2. Ingress sends it to the router.
 3. Router proxies to the dynamic Service port `3000`.
 4. Kubernetes routes to the agent.
-5. Agent serves `/` or `/list-files`.
+5. Agent serves status, listing, read, update, and create file endpoints.
 
 ## Endpoint inventory
 
@@ -75,6 +75,9 @@ Browser -> Ingress -> router-service -> router
 | Router | `ANY {id}.agent.localhost/*` | Agent proxy |
 | Agent | `GET /` | Agent status |
 | Agent | `GET /list-files` | Shared workspace listing |
+| Agent | `GET /read-files?files=...` | Read one or more workspace files |
+| Agent | `PATCH /update-files` | Update or create workspace files |
+| Agent | `POST /create-files` | Create or overwrite workspace files |
 
 Detailed input, output, exceptions, and step-by-step behavior are in each component document.
 

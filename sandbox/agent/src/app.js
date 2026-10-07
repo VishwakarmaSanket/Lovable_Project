@@ -3,13 +3,33 @@ import morgan from "morgan";
 import fs from "fs";
 import path from "path";
 
-const WORKING_DIR = "/workspace";
+const WORKING_DIR = process.env.WORKSPACE_DIR || "/workspace";
 
 const app = express();
 
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+const resolveWorkspacePath = (relativePath) => {
+  if (typeof relativePath !== "string" || relativePath.length === 0) {
+    throw new Error("File path must be a non-empty string");
+  }
+
+  const workspaceRoot = path.resolve(WORKING_DIR);
+  const resolvedPath = path.resolve(workspaceRoot, relativePath);
+  const relativeToWorkspace = path.relative(workspaceRoot, resolvedPath);
+
+  if (
+    relativeToWorkspace === ".." ||
+    relativeToWorkspace.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativeToWorkspace)
+  ) {
+    throw new Error("File path must stay inside the workspace");
+  }
+
+  return resolvedPath;
+};
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -28,7 +48,8 @@ app.get("/", (req, res) => {
  *         "src/subdir/file3.txt"
  *     ]
  * }
- */ app.get("/list-files", async (req, res) => {
+ */
+app.get("/list-files", async (req, res) => {
   const listFiles = async (dir, baseDir) => {
     const entries = await fs.promises.readdir(dir, { withFileTypes: true });
     const files = [];
@@ -84,28 +105,25 @@ app.get("/read-files", async (req, res) => {
     });
   }
 
-  const fileList = files.split(",");
+  const fileList = Array.isArray(files) ? files : files.split(",");
 
   const results = await Promise.all(
     fileList.map(async (file) => {
-      const filePath = path.join(WORKING_DIR, file);
       try {
+        const filePath = resolveWorkspacePath(file);
         const content = await fs.promises.readFile(filePath, "utf-8");
         return {
           [filePath.replace(WORKING_DIR, "")]: content,
         };
       } catch (err) {
         return {
-          [filePath.replace(WORKING_DIR, "")]:
-            `Error reading file: ${err.message}`,
+          [String(file)]: `Error reading file: ${err.message}`,
         };
       }
     }),
   );
 
   res.status(200).json({
-    message: "Elements in working directory",
-    elements,
     message: "File contents",
     files: results,
   });
@@ -128,10 +146,13 @@ app.patch("/update-files", async (req, res) => {
 
   const results = await Promise.all(
     updates.map(async (update) => {
-      const { file, content } = update;
-      const filePath = path.join(WORKING_DIR, file);
       try {
-        console.log(path.dirname(filePath), filePath);
+        const { file, content } = update || {};
+        const filePath = resolveWorkspacePath(file);
+
+        if (typeof content !== "string") {
+          throw new Error("File content must be a string");
+        }
 
         await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
         await fs.promises.writeFile(filePath, content, "utf-8");
@@ -140,7 +161,7 @@ app.patch("/update-files", async (req, res) => {
         };
       } catch (err) {
         return {
-          [filePath]: `Error updating file: ${err.message}`,
+          [String(update?.file)]: `Error updating file: ${err.message}`,
         };
       }
     }),
@@ -169,9 +190,14 @@ app.post("/create-files", async (req, res) => {
 
   const results = await Promise.all(
     files.map(async (fileObj) => {
-      const { file, content } = fileObj;
-      const filePath = path.join(WORKING_DIR, file);
       try {
+        const { file, content } = fileObj || {};
+        const filePath = resolveWorkspacePath(file);
+
+        if (typeof content !== "string") {
+          throw new Error("File content must be a string");
+        }
+
         await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
         await fs.promises.writeFile(filePath, content, "utf-8");
         return {
@@ -179,7 +205,7 @@ app.post("/create-files", async (req, res) => {
         };
       } catch (err) {
         return {
-          [filePath]: `Error creating file: ${err.message}`,
+          [String(fileObj?.file)]: `Error creating file: ${err.message}`,
         };
       }
     }),

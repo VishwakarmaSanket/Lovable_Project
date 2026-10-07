@@ -6,7 +6,7 @@ The sandbox subsystem creates isolated, Kubernetes-backed development environmen
 | --- | --- | --- |
 | `server` | Creates per-sandbox Pods and Services | [server/SERVICE_DOCUMENTATION.md](server/SERVICE_DOCUMENTATION.md) |
 | `router` | Routes preview and agent hostnames | [router/SERVICE_DOCUMENTATION.md](router/SERVICE_DOCUMENTATION.md) |
-| `agent` | Reads the shared workspace | [agent/SERVICE_DOCUMENTATION.md](agent/SERVICE_DOCUMENTATION.md) |
+| `agent` | Reads and updates the shared workspace | [agent/SERVICE_DOCUMENTATION.md](agent/SERVICE_DOCUMENTATION.md) |
 | `template` | React/Vite starter application | [template/SERVICE_DOCUMENTATION.md](template/SERVICE_DOCUMENTATION.md) |
 
 ## End-to-end flow
@@ -20,6 +20,10 @@ The sandbox subsystem creates isolated, Kubernetes-backed development environmen
 7. Server returns `http://{id}.preview.localhost`.
 8. Ingress sends preview and agent hostnames to the router.
 9. Router forwards traffic to the corresponding dynamic Service.
+
+The agent route set is `GET /`, `GET /list-files`, `GET /read-files`,
+`PATCH /update-files`, and `POST /create-files`. File paths are workspace-
+relative and are constrained to the shared workspace.
 
 ## Data and orchestration
 
