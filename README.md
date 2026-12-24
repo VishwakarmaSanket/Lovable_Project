@@ -1,4 +1,10 @@
-# Lovable Project Documentation
+# Lovable Project
+
+> Kubernetes-backed development sandbox platform.
+
+**[Read the full developer documentation](docs/index.html)** — architecture, quick start, service APIs, Kubernetes deployment, networking, security, and troubleshooting.
+
+---
 
 ## Project purpose
 
