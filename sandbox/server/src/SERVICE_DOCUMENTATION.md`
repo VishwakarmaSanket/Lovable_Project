@@ -1,0 +1,97 @@
+# Sandbox Service Documentation
+
+The Sandbox Service is responsible for orchestrating the creation of isolated development environments using Kubernetes. It allows the platform to spin up a dedicated pod and service for each sandbox instance, providing a preview URL for the frontend and an agent interface for backend operations.
+
+## 1. API Endpoints
+
+### Health Check
+- **Endpoint**: `GET /api/sandbox/health`
+- **Use**: Verifies if the Sandbox API service is running and healthy.
+- **Input**: None
+- **Output**:
+  ```json
+  {
+    "message": "☑️Main Sandbox API is healthy",
+    "status": "ok"
+  }
+  ```
+- **Exceptions**: Standard Express 500 errors if the server crashes.
+- **Backend Walkthrough**:
+  1. Client sends GET request to `/api/sandbox/health`.
+  2. Express router matches the route.
+  3. Handler returns a 200 OK response with the health JSON.
+
+### Start Sandbox
+- **Endpoint**: `POST /api/sandbox/start`
+- **Use**: Provisions a new isolated sandbox environment (Pod and Service) in Kubernetes.
+- **Input**: None (currently generates a random UUID internally).
+- **Output**:
+  ```json
+  {
+    "message": "Sandbox environment created successfully",
+    "sandboxID": "uuid-v7-string",
+    "previewUrl": "http://uuid-v7-string.preview.localhost"
+  }
+  ```
+- **Exceptions**:
+  - `500 Internal Server Error`: Thrown if Kubernetes API fails to create the pod or service.
+- **Backend Walkthrough**:
+  1. Client sends POST request to `/api/sandbox/start`.
+  2. Server generates a unique `sandboxID` using `uuid v7`.
+  3. **Parallel Execution**: The server triggers two asynchronous Kubernetes operations:
+     - `createPod(sandboxID)`: Defines and creates a K8s Pod.
+     - `createService(sandboxID)`: Defines and creates a K8s Service to expose the pod.
+  4. The server waits for both operations to complete using `Promise.all`.
+  5. Upon success, it constructs a `previewUrl` using the `sandboxID`.
+  6. Returns a 200 OK response with the sandbox details.
+
+---
+
+## 2. Logical Flows
+
+### Sandbox Provisioning Flow
+The core logic resides in the coordination between `app.js`, `pod.js`, and `service.js`.
+
+**Step-by-Step Flow**:
+1. **Identity Generation**: A unique `sandboxID` is created.
+2. **Pod Manifest Construction**:
+   - A Pod is defined with two containers:
+     - `sandbox-container`: Runs the user application (port 5173).
+     - `agent-container`: Runs the sandbox agent for file/shell operations (port 3000).
+   - An `initContainer` is defined to seed the workspace by copying template files from `/workspace` to the shared `workspace-volume`.
+   - An `emptyDir` volume (`workspace-volume`) is mounted to both containers at `/workspace`.
+3. **Pod Creation**: The manifest is sent to the Kubernetes API (`createNamespacedPod`).
+4. **Service Manifest Construction**:
+   - A ClusterIP service is defined.
+   - It uses a selector based on `sandboxID` to target the specific pod.
+   - It exposes two ports:
+     - Port 80 $\rightarrow$ Target Port 5173 (User App).
+     - Port 3000 $\rightarrow$ Target Port 3000 (Sandbox Agent).
+5. **Service Creation**: The manifest is sent to the Kubernetes API (`createNamespacedService`).
+6. **Completion**: The environment is now live and accessible via the generated URL.
+
+---
+
+## 3. Database Entities
+
+The Sandbox service is **stateless** regarding a traditional database. It uses **Kubernetes as the source of truth**.
+
+| Entity | Role | Shape (K8s Manifest) |
+| :--- | :--- | :--- |
+| **Pod** | The compute unit running the app and agent. | `metadata: { name, labels: { sandboxID } }, spec: { containers: [...], volumes: [...] }` |
+| **Service** | The networking layer exposing the pod. | `metadata: { name, labels: { sandboxID } }, spec: { selector: { sandboxID }, ports: [...] }` |
+| **Volume** | Ephemeral storage shared between containers. | `emptyDir: {}` (Mount path: `/workspace`) |
+
+---
+
+## 4. Other Important Components
+
+### Kubernetes Client
+- **Config**: `kubernetes/config.js` initializes the `KubeConfig` and creates the `CoreV1Api` client. It loads configuration from the default Kubeconfig file (usually `~/.kube/config` or In-cluster config).
+
+### Infrastructure Details
+- **Namespace**: All resources are created in the `default` namespace.
+- **Images**:
+  - `template`: Used for the init-container and the main sandbox application.
+  - `agent`: Used for the sandbox agent.
+- **Resource Limits**: Each container is capped at 500m CPU and 1Gi Memory.
