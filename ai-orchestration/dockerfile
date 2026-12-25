@@ -1,0 +1,14 @@
+FROM node:20-alpie
+
+WORKDIR /
+
+COPY package*.josn ./
+
+RUN npm install
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm","run","dev"]
+
