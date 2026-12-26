@@ -1,325 +1,181 @@
 # Lovable
 
-**A Kubernetes-backed development sandbox platform.**
+**An AI-assisted, Kubernetes-backed cloud coding sandbox.**
 
-Lovable provisions an isolated development workspace for each sandbox, serves a React/Vite preview, and exposes a small HTTP agent that can inspect and modify the workspace files.
+Spin up an isolated React + Vite workspace in its own Kubernetes Pod, chat with an AI frontend engineer that inspects and syntax-checks files before writing, preview changes live with Hot Module Replacement (HMR), and persist code across ephemeral Pod restarts via AWS S3.
 
-> **Project status:** early-stage prototype. Sandbox provisioning, preview routing, and workspace file APIs are implemented. Authentication, AI orchestration, notifications, sandbox deletion, and production-grade multi-tenant isolation are not implemented yet.
+<p align="center">
+  <strong><a href="docs/textbook.html">Open Mobile-Friendly Docs</a></strong>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/README.md">Textbook Index (Markdown)</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/print/lovable-complete-textbook.pdf">Complete Textbook PDF (147 pp.)</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/04-guides/run-the-project.md">Local Setup Guide</a>
+</p>
 
-<div align="center">
-
-[**Read the Engineering Field Guide →**](docs/index.html)
-
-Architecture · Lifecycle · API Reference · Deployment · Operations
-
-</div>
+> **Project status:** working multi-service prototype (commit `366a9fe` plus working-tree additions). Auth, async email notifications, MongoDB projects, dynamic sandbox Pods with Redis 20-minute TTL cleanup, live preview + HMR, AI SSE streaming, S3 sync, and the React IDE are implemented. Missing today: frontend Google login UI, Socket.IO/PTY terminal backend, `frontend` containerization, and automated tests.
 
 ---
 
-## Contents
+## System Architecture
 
-- [What Lovable does](#what-lovable-does)
-- [Architecture](#architecture)
-- [Request lifecycle](#request-lifecycle)
-- [Repository layout](#repository-layout)
-- [Implemented capabilities](#implemented-capabilities)
-- [Quick start](#quick-start)
-- [HTTP API overview](#http-api-overview)
-- [Runtime and configuration](#runtime-and-configuration)
-- [Security and current limitations](#security-and-current-limitations)
-- [Detailed documentation](#detailed-documentation)
+![Lovable Platform — System Architecture](docs/assets/architecture.svg)
 
-## What Lovable does
+Every external request enters through **NGINX Ingress** (`k8s/ingress.yml`, port `80`). Five static microservices run permanently as Kubernetes Deployments, while user workspaces run as dynamic bare Pods (`sandbox-pod-{sandboxId}`) spawned at runtime by `sandbox/server` using `resource-manager` RBAC.
 
-A sandbox is represented by a Kubernetes Pod and a Kubernetes Service. The Pod contains three containers:
+| Layer | Component | Port | Responsibility |
+|---|---|---|---|
+| **Client** | `frontend` | `5173` *(host)* | React 19 + Vite 8 browser IDE (`SplashScreen`, `FileExplorer`, `FileViewer`, `PreviewFrame`, `AiChat`, `Terminal`) |
+| **Static** | `auth` | `80 → 3000` | Google OAuth 2.0 login (Passport), MongoDB `User` store, JWT cookie (`token`), RabbitMQ publisher |
+| **Static** | `notification` | `80 → 4000` | Internal RabbitMQ consumer sending login alert emails via Nodemailer (Gmail OAuth 2.0) |
+| **Static** | `sandbox/server` | `80 → 3000` | JWT-protected Project CRUD, K8s API control plane, Redis TTL creation & expiry cleanup subscriber |
+| **Static** | `sandbox/router` | `80 → 3000` | Wildcard proxy for `*.preview.localhost` & `*.agent.localhost` (HTTP + `httpxy` WS) + Redis TTL refresh |
+| **Static** | `ai-orchestration` | `80 → 3000` | LangGraph ReAct agent (`2` replicas), Groq primary + Gemini fallback, `@babel/parser` gate, SSE streaming |
+| **Dynamic** | `sandbox/template` | `80 → 5173` | Init container seeder + live Vite 8 dev server with `allowedHosts`, `hmr`, and 300 ms polling |
+| **Dynamic** | `sandbox/agent` | `3000 → 3000` | Express 5 REST API (`/list-files`, `/read-files`, `/update-files`, `/create-files`) with lexical path guard |
+| **Dynamic** | `sandbox/sync-agent` | *None* | `chokidar` + AWS SDK v3 sidecar restoring and backing up `/workspace` under `{PROJECT_ID}/` |
 
-1. **Init container** — seeds a shared workspace from the template image.
-2. **Template container** — runs the React/Vite development server on port `5173`.
-3. **Agent container** — runs an Express API on port `3000` for listing, reading, updating, and creating workspace files.
+---
 
-The template and agent containers mount the same Pod-scoped `emptyDir` volume at `/workspace`. This lets file changes made through the agent become visible to the frontend development server.
+## Inside a Dynamic Sandbox Pod
 
-Each sandbox receives a UUID v7 identifier. The identifier is used in the dynamic Kubernetes resource names and the sandbox hostnames.
+![Anatomy of a Dynamic Sandbox Pod](docs/assets/sandbox-pod.svg)
 
-## Architecture
+Each session creates one `sandbox-pod-{sandboxId}` and one `sandbox-service-{sandboxId}`:
 
-```mermaid
-flowchart TB
-    Client["Browser / API client"] --> Ingress["NGINX Ingress"]
-    Ingress --> Control["Sandbox control plane"]
-    Ingress --> Router["Sandbox router"]
-    Control --> K8s["Kubernetes API"]
-    K8s --> Pod["sandbox-pod-{id}"]
-    K8s --> Svc["sandbox-service-{id}"]
-    subgraph SandboxPod["One sandbox Pod"]
-      Init["Init container<br/>seed template files"]
-      Template["Template container<br/>Vite :5173"]
-      Agent["Agent container<br/>Express :3000"]
-      Volume[("Shared emptyDir<br/>/workspace")]
-      Init --> Volume
-      Template <--> Volume
-      Agent <--> Volume
-    end
-    Svc --> Template
-    Svc --> Agent
-    Router --> Svc
-    Client -->|"*.preview.localhost"| Router
-    Client -->|"*.agent.localhost"| Router
-```
+1. **Boot phase (`init-container`):** Runs the `template` image first and copies pre-installed starter files (including `node_modules`) into the empty shared volume (`cp -r /workspace/. /seed/`).
+2. **Runtime phase:** `template`, `agent`, and `sync-agent` start concurrently with the exact same `emptyDir` volume mounted at `/workspace`.
+3. **Persistence vs ephemerality:** `sandboxId` (UUID v7) changes every session and dies after 20 idle minutes in Redis; `PROJECT_ID` (MongoDB `_id`) stays constant so `sync-agent` restores saved code from S3 on reopen.
 
-### Component responsibilities
+---
 
-| Component | Responsibility | Implementation |
-|---|---|---|
-| `sandbox/server` | Control plane; creates per-sandbox Pods and Services | Node.js, Express, Kubernetes client |
-| `sandbox/router` | Routes wildcard preview and agent hosts to dynamic Services | Express, http-proxy-middleware |
-| `sandbox/agent` | Workspace listing, reading and writing API | Express, Node.js filesystem API |
-| `sandbox/template` | Starter frontend served in each sandbox | React, Vite |
-| `k8s/` | Static Deployments, Services, Ingress and RBAC | Kubernetes manifests |
+## AI Code Generation & Live Reload Pipeline
 
-### Request routing
+![AI Code Generation & Live Reload Pipeline](docs/assets/request-lifecycle.svg)
 
-| Request | Ingress backend | Dynamic destination |
-|---|---|---|
-| `/api/sandbox/*` | `sandbox-service:80` | Control plane :3000 |
-| `{id}.preview.localhost/*` | `router-service:80` | `sandbox-service-{id}:80` → Vite :5173 |
-| `{id}.agent.localhost/*` | `router-service:80` | `sandbox-service-{id}:3000` → Agent :3000 |
+When a prompt is sent from `AiChat.jsx`, `ai-orchestration` streams live progress lines over Server-Sent Events (SSE), calls `list_files` / `read_files` / `create_files` / `update_files` through LangGraph, validates every JS/JSX/TS/TSX/JSON file with `@babel/parser` before touching the sandbox, and writes directly to `sandbox-service-{sandboxId}:3000`. Vite picks up changes via polling and pushes HMR updates over WebSocket, while `sync-agent` backs them up to S3.
 
-## Request lifecycle
+---
 
-1. A client calls `POST /api/sandbox/start`.
-2. The control plane generates a UUID v7 sandbox ID.
-3. It submits a Pod and a ClusterIP Service to Kubernetes.
-4. The Pod's init container copies the template files into the shared `emptyDir` volume.
-5. The template and agent containers mount that volume at `/workspace`.
-6. The Service exposes port `80 → 5173` and port `3000 → 3000`.
-7. The control plane returns the sandbox ID and preview URL.
-8. The router uses the requested hostname to select the matching dynamic Service and destination port.
-
-**Important:** the start endpoint waits for the Pod and Service creation API calls, but does not wait for the Pod to become Ready. A successful response is not a readiness guarantee.
-
-## Repository layout
-
-```text
-Lovable_Project/
-├── README.md
-├── docs/
-│   └── index.html                 # Engineering Field Guide
-├── ai-orchestration/              # Reserved placeholder
-├── auth/                          # Reserved placeholder
-├── notification/                  # Reserved placeholder
-├── k8s/
-│   ├── ingress.yml
-│   ├── router-deployment.yml
-│   ├── router-service.yml
-│   ├── sandbox-deployment.yml
-│   ├── sandbox-rbac.yml
-│   ├── sandbox-service.yml
-│   └── SERVICE_DOCUMENTATION.md
-└── sandbox/
-    ├── SERVICE_DOCUMENTATION.md
-    ├── agent/
-    │   ├── src/app.js
-    │   └── SERVICE_DOCUMENTATION.md
-    ├── router/
-    │   ├── src/app.js
-    │   └── SERVICE_DOCUMENTATION.md
-    ├── server/
-    │   ├── src/app.js
-    │   ├── src/kubernetes/
-    │   └── SERVICE_DOCUMENTATION.md
-    └── template/
-        ├── src/
-        └── SERVICE_DOCUMENTATION.md
-```
-
-## Implemented capabilities
+## Implemented Capabilities
 
 | Capability | Status | Notes |
 |---|---|---|
-| Create sandbox | Implemented | Creates one Pod and one Service |
-| Seed starter workspace | Implemented | Init container copies template files into `emptyDir` |
-| Preview frontend | Implemented | Vite exposed through wildcard preview hostname |
-| Route to agent | Implemented | Wildcard agent hostname routes to port 3000 |
-| List workspace files | Implemented | Skips `node_modules`, `.git`, and `dist` |
-| Read workspace files | Implemented | UTF-8 file reads |
-| Update workspace files | Implemented | Can create missing files and create parent directories |
-| Create workspace files | Implemented | Uses `writeFile`; existing files are overwritten |
-| Authentication / authorization | Not implemented | No caller identity or sandbox ownership checks |
-| Sandbox deletion / TTL cleanup | Not implemented | No cleanup lifecycle |
-| AI orchestration / notifications | Not implemented | Directories are placeholders |
-
-## Quick start
-
-### Prerequisites
-
-- Git and Node.js.
-- Docker or another OCI image builder.
-- A Kubernetes cluster and a working `kubectl` context.
-- NGINX Ingress Controller.
-- Local DNS or hosts configuration for `*.preview.localhost` and `*.agent.localhost`.
-- The required service images available to the cluster.
-
-### Clone
-
-```bash
-git clone https://github.com/VishwakarmaSanket/Lovable_Project.git
-cd Lovable_Project
-```
-
-### Install and run a service locally
-
-Each Node service is independently packaged. Install dependencies from the service directory you want to work on.
-
-For example, the control plane:
-
-```bash
-cd sandbox/server
-npm ci
-npm run dev
-```
-
-Repeat from `sandbox/router` or `sandbox/agent` when developing those services. The template has its own Vite scripts.
-
-> Running the control-plane process locally does not by itself provide a working sandbox. It must be able to reach a Kubernetes API, and the required images, Ingress and wildcard hostnames must be configured.
-
-### Build and make images available
-
-The static Kubernetes manifests reference `sandbox:latest` and `router`. Dynamically created sandbox Pods reference `template` and `agent`. Build these images and make them available to cluster nodes using the image registry or local-cluster workflow for your environment.
-
-The repository does not currently define one universal image-publishing pipeline.
-
-### Apply the static Kubernetes resources
-
-From the repository root:
-
-```bash
-kubectl apply -f k8s/sandbox-rbac.yml
-kubectl apply -f k8s/sandbox-deployment.yml
-kubectl apply -f k8s/sandbox-service.yml
-kubectl apply -f k8s/router-deployment.yml
-kubectl apply -f k8s/router-service.yml
-kubectl apply -f k8s/ingress.yml
-```
-
-Check the platform resources:
-
-```bash
-kubectl get deployments,services,ingress
-kubectl get pods -o wide
-```
-
-The exact image build commands, registry setup, cluster context and wildcard DNS configuration depend on the local environment. See the [deployment guide](docs/index.html#setup).
-
-## HTTP API overview
-
-### Control plane
-
-Base path: `/api/sandbox`
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/sandbox/health` | Static process-health response |
-| `POST` | `/api/sandbox/start` | Create a sandbox Pod and Service |
-
-Example:
-
-```bash
-curl -X POST http://<ingress-host>/api/sandbox/start
-```
-
-Representative response:
-
-```json
-{
-  "message": "Sandbox environment created successfully",
-  "sandboxID": "<uuid-v7>",
-  "previewUrl": "http://<uuid-v7>.preview.localhost"
-}
-```
-
-### Workspace agent
-
-Base host: `{sandboxID}.agent.localhost`
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/` | Agent status |
-| `GET` | `/list-files` | List workspace files |
-| `GET` | `/read-files?files=...` | Read one or more files |
-| `PATCH` | `/update-files` | Update or create files from an `updates` array |
-| `POST` | `/create-files` | Create or overwrite files from a `files` array |
-
-Example file update:
-
-```bash
-curl -X PATCH "http://<sandbox-id>.agent.localhost/update-files" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "updates": [
-      { "file": "src/message.txt", "content": "Hello from the agent" }
-    ]
-  }'
-```
-
-For full request and response behavior—including per-file errors and path rules—see the [workspace agent API guide](docs/index.html#apis) and [agent service notes](sandbox/agent/SERVICE_DOCUMENTATION.md).
-
-### Router health
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/status/healthz` | Static liveness response |
-| `GET` | `/api/status/readyz` | Static readiness response |
-
-These handlers currently return static status and do not probe downstream sandbox Services.
-
-## Runtime and configuration
-
-| Setting | Current behavior |
-|---|---|
-| `PORT` | HTTP listener port; defaults to `3000` in service entrypoints |
-| `WORKSPACE_DIR` | Agent workspace root; defaults to `/workspace` |
-| Kubernetes namespace | Hard-coded to `default` for dynamic resources |
-| Template image | Hard-coded to `template` |
-| Agent image | Hard-coded to `agent` |
-| Vite port | `5173` |
-| Agent port | `3000` |
-
-There is no centralized configuration module or root-level environment template in the current implementation. Do not commit cluster credentials or secret configuration to the repository.
-
-## Security and current limitations
-
-Lovable should currently be treated as a development prototype, not a production-ready multi-tenant execution platform.
-
-- No authentication, authorization, or sandbox ownership checks.
-- No request rate limiting, payload limits, per-user quotas, or sandbox limits.
-- No sandbox deletion endpoint, TTL controller, or orphan cleanup.
-- Pod and Service creation run concurrently; partial success is not rolled back.
-- The start endpoint does not wait for Pod readiness.
-- Router proxy cache entries are not evicted.
-- Router Host-header validation is minimal.
-- Workspace path validation is lexical and does not explicitly prevent symlink escapes.
-- Workspace data is stored in `emptyDir` and is lost when the Pod is deleted.
-- Automated test scripts are placeholders.
-- `auth/`, `notification/`, and `ai-orchestration/` are reserved directories, not active services.
-
-Before exposing the platform to untrusted users, add identity and authorization, network isolation, resource quotas, robust lifecycle cleanup, request limits, auditability, stronger filesystem confinement, and automated security/integration tests.
-
-## Detailed documentation
-
-The full documentation is organized as an engineering field guide with diagrams, lifecycle flows, endpoint contracts, operational commands and implementation caveats.
-
-| Guide | Contents |
-|---|---|
-| [Engineering Field Guide](docs/index.html) | Start here: system model, architecture, lifecycle, APIs, setup, networking and operations |
-| [Sandbox server](sandbox/server/SERVICE_DOCUMENTATION.md) | Control-plane routes and Kubernetes resource creation |
-| [Router](sandbox/router/SERVICE_DOCUMENTATION.md) | Host parsing, proxy targets and health endpoints |
-| [Workspace agent](sandbox/agent/SERVICE_DOCUMENTATION.md) | File API, path handling and response semantics |
-| [Template](sandbox/template/SERVICE_DOCUMENTATION.md) | React/Vite starter runtime |
-| [Kubernetes](k8s/SERVICE_DOCUMENTATION.md) | Manifests, Ingress and RBAC |
+| Google OAuth 2.0 + JWT cookie | Backend ready | No Sign-In button in `frontend` yet; visit `/api/auth/google` manually |
+| Async login alert emails | Implemented | `auth` → RabbitMQ `auth_notification_queue` → `notification` → Gmail |
+| Project list & create | Implemented | JWT-protected MongoDB `Project` collection (`GET`/`POST /api/sandbox/project`) |
+| Dynamic Pod + Service provisioning | Implemented | `sandbox/server` spawns Pod + Service + Redis TTL concurrently |
+| Idle sandbox auto-cleanup | Implemented | Redis `1200s` TTL keyspace expiry deletes Pod (`gracePeriodSeconds: 0`) & Service |
+| Wildcard live preview & HMR | Implemented | `*.preview.localhost` routed through `sandbox/router` + `httpxy` |
+| Workspace file explorer & viewer | Implemented | Read-only UI; refreshes file tree after AI edits |
+| AI code generation (SSE) | Implemented | Groq primary, Gemini fallback, pre-write `@babel/parser` validation |
+| AWS S3 backup & restore | Implemented | Syncs adds/changes under `{PROJECT_ID}/` (deletes not yet synced) |
+| In-browser terminal | Unfinished | `frontend/Terminal.jsx` expects Socket.IO/PTY absent in `sandbox/agent` |
+| Frontend Dockerfile / K8s / Ingress | Missing | Runs locally via `npm run dev` on `:5173` |
+| Automated tests | Missing | Every `package.json` `test` script is a placeholder |
 
 ---
 
-<p align="center">
-  <sub>Lovable · Engineering documentation · Describes the repository's current implementation</sub>
-</p>
+## Repository Structure
+
+```text
+Lovable/
+├── skaffold.yaml                 # Local build (8 images) & deploy (12 manifests)
+├── frontend/                     # React 19 + Vite 8 + Tailwind 4 + xterm.js IDE
+├── auth/                         # Express 5 + Passport Google OAuth2 + JWT + amqplib
+├── notification/                 # Express 5 + amqplib consumer + Nodemailer Gmail
+├── ai-orchestration/             # Express 5 + LangChain/LangGraph + Babel parser + SSE
+├── sandbox/
+│   ├── server/                   # K8s control plane + Mongo Projects + Redis TTL cleaner
+│   ├── router/                   # Wildcard HTTP (http-proxy-middleware) & WS (httpxy) proxy
+│   ├── template/                 # Starter React + Vite app (:5173)
+│   ├── agent/                    # Workspace filesystem REST API (:3000)
+│   └── sync-agent/               # AWS S3 restore & chokidar upload sidecar
+├── k8s/                          # Deployments, ClusterIP Services, Ingress, RBAC, Secrets
+└── docs/
+    ├── textbook.html             # Self-contained, mobile-friendly HTML docs (offline-ready)
+    ├── README.md                 # Full textbook index & reading order
+    ├── assets/                   # Architecture, Pod anatomy & pipeline SVG diagrams
+    ├── 01-services/              # Deep-dive chapter per service & sandbox component
+    ├── 02-modules/               # Cross-service feature modules
+    ├── 03-project/               # Overview, architecture & end-to-end flows
+    ├── 04-guides/                # Build order, runbook, Express/K8s YAML & routing
+    ├── 05-defence/               # 28 viva Q&As, limitations & glossary
+    └── print/                    # Build scripts & A4 print-ready PDFs
+```
+
+---
+
+## Quick Start
+
+### Prerequisites
+- Node.js 20+ (22+ matches `sandbox/server`), Docker, `kubectl`, and **Skaffold**.
+- Local Kubernetes cluster (Docker Desktop, Minikube, or Kind) with **NGINX Ingress Controller** on port `80`.
+- Valid credentials inside `k8s/secrets.yml` (MongoDB, Redis, RabbitMQ, JWT, Google OAuth/Gmail, Groq/Gemini, AWS S3 — **never commit real secrets**).
+
+### 1. Apply Secrets & Start Backend Microservices
+```powershell
+kubectl apply -f k8s/secrets.yml
+skaffold dev
+```
+> **Image tag note:** `skaffold.yaml` tags images by SHA-256, while `sandbox/server/src/kubernetes/pod.js` requests untagged `template`, `agent`, and `sync-agent` (`:latest`). If dynamic Pods fail with `ErrImagePull`, build them directly:
+> ```powershell
+> docker build -t template sandbox/template
+> docker build -t agent sandbox/agent
+> docker build -t sync-agent sandbox/sync-agent
+> ```
+
+### 2. Start the Browser IDE
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+### 3. Sign In & Launch a Sandbox
+1. Open **`http://localhost/api/auth/google`** in your browser (required until a login button is added to `SplashScreen.jsx`).
+2. After redirect to **`http://localhost:5173`**, enter a project name and click **Create New Project**.
+3. If `PreviewFrame` initially shows `502`, wait a few seconds for the Pod's `init-container` and Vite server to start, then click refresh.
+
+For full troubleshooting and exact expected outputs, see [docs/04-guides/run-the-project.md](docs/04-guides/run-the-project.md).
+
+---
+
+## API Quick Reference
+
+| Service | Method & Path | Purpose |
+|---|---|---|
+| `auth` | `GET /api/auth/google` | Redirects to Google OAuth 2.0 consent screen |
+| `auth` | `GET /api/auth/google/callback` | Upserts user, queues email alert, sets `token` cookie (`1h` JWT) |
+| `sandbox/server` | `GET /api/sandbox/health` | Static health response |
+| `sandbox/server` | `GET /api/sandbox/project` | Lists authenticated user's projects *(JWT required)* |
+| `sandbox/server` | `POST /api/sandbox/project` | Creates a new project *(JWT required)* |
+| `sandbox/server` | `POST /api/sandbox/start` | Provisions Pod, Service & 20-min Redis TTL *(JWT required)* |
+| `ai-orchestration` | `POST /api/ai/invoke` | Streams SSE tool progress & AI summary (`{ message, projectId: sandboxId }`) |
+| `sandbox/agent` | `GET /list-files` | Lists workspace files (excludes `node_modules`, `.git`, `dist`) |
+| `sandbox/agent` | `GET /read-files?files=...` | Reads one or more UTF-8 workspace files |
+| `sandbox/agent` | `PATCH /update-files` | Batch-updates/creates files (`{ updates: [{ file, content }] }`) |
+| `sandbox/agent` | `POST /create-files` | Batch-creates/overwrites files (`{ files: [{ file, content }] }`) |
+
+---
+
+## Security & Known Limitations
+
+Treat Lovable as an engineering prototype rather than a hardened multi-tenant platform. Key items tracked in [docs/05-defence/limitations.md](docs/05-defence/limitations.md):
+
+- **Rotate & purge `k8s/secrets.yml`** from Git history (committed in `366a9fe` despite `.gitignore`).
+- **Missing auth** on `POST /api/ai/invoke` and `sandbox/agent` (`*.agent.localhost`).
+- **Global AWS IAM keys** injected into every sandbox Pod via `sync-agent` and no Kubernetes `NetworkPolicy` or per-user Pod quota.
+- **Contract mismatches:** `ai-orchestration`'s `projectId` expects `sandboxId`; `auth` issues a `1h` JWT inside a `7d` cookie; `k8s/ingress.yml` CORS omits `PATCH`; `vite.config.js` hard-codes `ws://` port `80` HMR; `notification` acknowledges failed email sends.
+
+---
+
+## Documentation Suite
+
+| Format | Location | Best For |
+|---|---|---|
+| **Single-file Web App** | [docs/textbook.html](docs/textbook.html) | Hosting on Netlify/Vercel/GitHub Pages or reading **offline on a phone** (search, dark mode, inline SVG diagrams) |
+| **Print-Ready PDFs** | [docs/print/](docs/print/) | Five chapter PDFs + [lovable-complete-textbook.pdf](docs/print/lovable-complete-textbook.pdf) (`147` A4 pages) |
+| **Markdown Textbook** | [docs/README.md](docs/README.md) | Reading inside GitHub or VS Code |
+| **Legacy Field Guide** | [docs/index.html](docs/index.html) | Older `2026-12-24` snapshot preserved for history |
