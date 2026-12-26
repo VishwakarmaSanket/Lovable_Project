@@ -3,6 +3,7 @@ import morgan from "morgan";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import { createProxyServer } from "httpxy";
 import http from "http";
+import { refreshTTL } from "./config/redis.js";
 
 const app = express();
 
@@ -19,30 +20,30 @@ app.get("/api/status/readyz", (req, res) => {
 const proxies = {};
 const agentProxies = {};
 
-function getProxy(sandboxID) {
-  const target = `http://sandbox-service-${sandboxID}`;
+function getProxy(sandboxId) {
+  const target = `http://sandbox-service-${sandboxId}`;
 
-  if (!proxies[sandboxID]) {
-    proxies[sandboxID] = createProxyMiddleware({
+  if (!proxies[sandboxId]) {
+    proxies[sandboxId] = createProxyMiddleware({
       target,
       changeOrigin: true,
     });
   }
 
-  return proxies[sandboxID];
+  return proxies[sandboxId];
 }
 
-function getAgentProxy(sandboxID) {
-  const target = `http://sandbox-service-${sandboxID}:3000`;
+function getAgentProxy(sandboxId) {
+  const target = `http://sandbox-service-${sandboxId}:3000`;
 
-  if (!agentProxies[sandboxID]) {
-    agentProxies[sandboxID] = createProxyMiddleware({
+  if (!agentProxies[sandboxId]) {
+    agentProxies[sandboxId] = createProxyMiddleware({
       target,
       changeOrigin: true,
     });
   }
 
-  return agentProxies[sandboxID];
+  return agentProxies[sandboxId];
 }
 
 function getSandboxInfo(host) {
@@ -60,26 +61,31 @@ function getSandboxInfo(host) {
   }
 
   return {
-    sandboxID: parts[0],
+    sandboxId: parts[0],
     type: parts[1],
   };
 }
 
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   const info = getSandboxInfo(req.headers.host);
 
   if (!info) {
     return res.status(404).send("Unknown preview or agent host");
   }
 
-  if (info.type === "preview") {
-    return getProxy(info.sandboxID)(req, res, next);
+  try {
+    await refreshTTL(info.sandboxId);
+  } catch (err) {
+    console.error("Failed to refresh sandbox TTL:", err.message);
   }
 
-  return getAgentProxy(info.sandboxID)(req, res, next);
+  if (info.type === "preview") {
+    return getProxy(info.sandboxId)(req, res, next);
+  }
+
+  return getAgentProxy(info.sandboxId)(req, res, next);
 });
 
-// Explicit WebSocket upgrade handling
 const wsProxy = createProxyServer({
   changeOrigin: true,
 });
@@ -99,10 +105,12 @@ server.on("upgrade", (req, socket, head) => {
     return;
   }
 
+  socket.on("error", () => socket.destroy());
+
   const target =
     info.type === "preview"
-      ? `http://sandbox-service-${info.sandboxID}`
-      : `http://sandbox-service-${info.sandboxID}:3000`;
+      ? `http://sandbox-service-${info.sandboxId}`
+      : `http://sandbox-service-${info.sandboxId}:3000`;
 
   wsProxy.ws(req, socket, { target }, head).catch(() => socket.destroy());
 });

@@ -50,3 +50,4 @@ Thumbs.db
 # Certificates & local secrets
 *.pem
 *.key
+k8s/secrets.yml

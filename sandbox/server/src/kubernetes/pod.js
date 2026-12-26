@@ -1,12 +1,12 @@
 import { k8sCoreV1Api } from "./config.js";
 
-export async function createPod(sandboxID) {
+export async function createPod(sandboxId, projectId) {
   const podManifest = {
     metadata: {
-      name: `sandbox-pod-${sandboxID}`,
+      name: `sandbox-pod-${sandboxId}`,
       labels: {
         app: "sandbox",
-        sandboxID: sandboxID,
+        sandboxId,
       },
     },
     spec: {
@@ -63,13 +63,69 @@ export async function createPod(sandboxID) {
             },
           ],
         },
+        {
+          image: "sync-agent",
+          imagePullPolicy: "IfNotPresent",
+          name: "sync-agent-container",
+          ports: [{ containerPort: 4000, name: "http" }],
+          resources: {
+            limits: { cpu: "500m", memory: "1Gi" },
+            requests: { cpu: "250m", memory: "500Mi" },
+          },
+          volumeMounts: [
+            {
+              name: "workspace-volume",
+              mountPath: "/workspace",
+            },
+          ],
+          env: [
+            {
+              name: "PROJECT_ID",
+              value: String(projectId),
+            },
+            {
+              name: "AWS_ACCESS_KEY_ID",
+              valueFrom: {
+                secretKeyRef: {
+                  name: "aws",
+                  key: "AWS_ACCESS_KEY_ID",
+                },
+              },
+            },
+            {
+              name: "AWS_SECRET_ACCESS_KEY",
+              valueFrom: {
+                secretKeyRef: {
+                  name: "aws",
+                  key: "AWS_SECRET_ACCESS_KEY",
+                },
+              },
+            },
+            {
+              name: "AWS_REGION",
+              valueFrom: {
+                secretKeyRef: {
+                  name: "aws",
+                  key: "AWS_REGION",
+                },
+              },
+            },
+          ],
+        },
       ],
     },
   };
-  const response = await k8sCoreV1Api.createNamespacedPod({
+
+  return k8sCoreV1Api.createNamespacedPod({
     namespace: "default",
     body: podManifest,
   });
+}
 
-  return response;
+export async function deletePod(sandboxId) {
+  return k8sCoreV1Api.deleteNamespacedPod({
+    namespace: "default",
+    name: `sandbox-pod-${sandboxId}`,
+    gracePeriodSeconds: 0,
+  });
 }

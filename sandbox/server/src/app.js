@@ -1,32 +1,22 @@
 import express from "express";
 import morgan from "morgan";
-import { createPod } from "./kubernetes/pod.js";
-import { createService } from "./kubernetes/service.js";
-import { v7 as uuid } from "uuid";
+import cookieParser from "cookie-parser";
+import sandboxRouter from "./routes/sandbox.routes.js";
 
 const app = express();
 
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 app.get("/api/sandbox/health", (req, res) => {
   res.status(200).json({
-    message: "☑️Main Sandbox API is healthy",
+    message: "Sandbox API is healthy",
     status: "ok",
   });
 });
 
-app.post("/api/sandbox/start", async (req, res) => {
-  const sandboxID = uuid();
-
-  await Promise.all([createPod(sandboxID), createService(sandboxID)]);
-
-  return res.status(200).json({
-    message: "Sandbox environment created successfully",
-    sandboxID: sandboxID,
-    previewUrl: `http://${sandboxID}.preview.localhost`,
-  });
-});
+app.use("/api/sandbox", sandboxRouter);
 
 export default app;

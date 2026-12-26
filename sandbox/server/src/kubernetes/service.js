@@ -1,18 +1,17 @@
 import { k8sCoreV1Api } from "./config.js";
 
-export const createService = async (sandboxID) => {
+export const createService = async (sandboxId) => {
   const serviceManifest = {
     metadata: {
-      name: `sandbox-service-${sandboxID}`,
+      name: `sandbox-service-${sandboxId}`,
       labels: {
         app: "sandbox",
-        sandboxID: sandboxID,
+        sandboxId,
       },
     },
     spec: {
       selector: {
-        app: "sandbox",
-        sandboxID: sandboxID,
+        sandboxId,
       },
       ports: [
         {
@@ -31,10 +30,16 @@ export const createService = async (sandboxID) => {
       type: "ClusterIP",
     },
   };
-  const response = await k8sCoreV1Api.createNamespacedService({
+
+  return k8sCoreV1Api.createNamespacedService({
     namespace: "default",
     body: serviceManifest,
   });
-
-  return response;
 };
+
+export async function deleteService(sandboxId) {
+  return k8sCoreV1Api.deleteNamespacedService({
+    namespace: "default",
+    name: `sandbox-service-${sandboxId}`,
+  });
+}

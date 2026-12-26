@@ -7,9 +7,20 @@ import { createFiles, listFiles, readFiles, updateFiles } from "./tools.js";
 const groqApiKey = process.env.GROQ_API_KEY;
 const geminiApiKey = process.env.GEMINI_API_KEY;
 
+const groqModelName = process.env.GROQ_MODEL;
+const geminiModelName = process.env.GEMINI_MODEL;
+
+if (groqApiKey && !groqModelName) {
+  throw new Error("GROQ_MODEL is required when GROQ_API_KEY is set");
+}
+
+if (geminiApiKey && !geminiModelName) {
+  throw new Error("GEMINI_MODEL is required when GEMINI_API_KEY is set");
+}
+
 const groqModel = groqApiKey
   ? new ChatGroq({
-      model: process.env.GROQ_MODEL,
+      model: groqModelName,
       apiKey: groqApiKey,
       temperature: 0.7,
     })
@@ -17,7 +28,7 @@ const groqModel = groqApiKey
 
 const geminiModel = geminiApiKey
   ? new ChatGoogleGenerativeAI({
-      model: process.env.GEMINI_MODEL,
+      model: geminiModelName,
       apiKey: geminiApiKey,
       temperature: 0.7,
     })
@@ -25,13 +36,16 @@ const geminiModel = geminiApiKey
 
 if (!groqModel && !geminiModel) {
   throw new Error(
-    "Missing LLM API key: set GROQ_API_KEY and/or GEMINI_API_KEY (or GOOGLE_API_KEY) in .env",
+    "Missing LLM configuration: provide GROQ_API_KEY or GEMINI_API_KEY"
   );
 }
 
 const primaryModel = groqModel ?? geminiModel;
+
 const middleware =
-  groqModel && geminiModel ? [modelFallbackMiddleware(geminiModel)] : [];
+  groqModel && geminiModel
+    ? [modelFallbackMiddleware(geminiModel)]
+    : [];
 
 const systemPrompt = `
 You are FrontendForge, an expert AI frontend engineer specialized in building polished, production-quality React websites. You work inside a sandboxed project that is pre-initialized with a React + Vite (JavaScript) template. You have access to four tools — \`list_files\`, \`read_files\`, \`update_files\`, and \`create_files\` — and you must use them deliberately to deliver exactly what the user asks for.
