@@ -1,23 +1,79 @@
 import { useState, useEffect, useCallback } from 'react'
+import {
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  RefreshCw,
+  File,
+  FileText,
+  Image as ImageIcon,
+  Lock,
+  Loader2,
+  AlertCircle,
+} from 'lucide-react'
+import {
+  SiReact,
+  SiJavascript,
+  SiTypescript,
+  SiHtml5,
+  SiCss,
+  SiVite,
+  SiDocker,
+  SiMarkdown,
+  SiJson,
+  SiGit,
+} from 'react-icons/si'
 
-const FILE_ICONS = {
-  jsx: '⚛', tsx: '⚛', js: '🟡', ts: '🔷',
-  css: '🎨', html: '🌐', json: '{}', md: '📝',
-  png: '🖼', svg: '🔶', jpg: '🖼', jpeg: '🖼',
-  env: '🔒', gitignore: '🙈', dockerfile: '🐳',
-  default: '📄'
-}
+function FileTypeIcon({ filename }) {
+  const lower = filename.toLowerCase()
+  if (lower === 'dockerfile' || lower.endsWith('.dockerfile')) {
+    return <SiDocker size={13} color="#2496ed" className="shrink-0" />
+  }
+  if (lower === '.gitignore') {
+    return <SiGit size={13} color="#f05032" className="shrink-0" />
+  }
+  if (lower.startsWith('.env')) {
+    return <Lock size={13} color="#b45309" className="shrink-0" />
+  }
+  if (lower.startsWith('vite.config')) {
+    return <SiVite size={13} color="#646cff" className="shrink-0" />
+  }
 
-function getIcon(filename) {
-  const parts = filename.split('.')
-  if (parts.length === 1) return FILE_ICONS.default
-  const ext = parts[parts.length - 1].toLowerCase()
-  return FILE_ICONS[ext] || FILE_ICONS.default
+  const ext = lower.includes('.') ? lower.split('.').pop() : ''
+  switch (ext) {
+    case 'jsx':
+    case 'tsx':
+      return <SiReact size={13} color="#0891b2" className="shrink-0" />
+    case 'js':
+    case 'mjs':
+    case 'cjs':
+      return <SiJavascript size={12.5} color="#ca8a04" className="shrink-0" />
+    case 'ts':
+      return <SiTypescript size={12.5} color="#2563eb" className="shrink-0" />
+    case 'html':
+      return <SiHtml5 size={13} color="#ea580c" className="shrink-0" />
+    case 'css':
+      return <SiCss size={13} color="#2563eb" className="shrink-0" />
+    case 'json':
+      return <SiJson size={12.5} color="#52525b" className="shrink-0" />
+    case 'md':
+      return <SiMarkdown size={13} color="#334155" className="shrink-0" />
+    case 'png':
+    case 'jpg':
+    case 'jpeg':
+    case 'svg':
+    case 'webp':
+      return <ImageIcon size={13} color="#7c3aed" className="shrink-0" />
+    case 'txt':
+      return <FileText size={13} color="#64748b" className="shrink-0" />
+    default:
+      return <File size={13} color="#78716c" className="shrink-0" />
+  }
 }
 
 function buildTree(files) {
   const root = {}
-  files.forEach(path => {
+  files.forEach((path) => {
     const parts = path.split('/')
     let node = root
     parts.forEach((part, i) => {
@@ -37,30 +93,49 @@ function TreeNode({ name, node, depth, agentBase, activeFile, onFileSelect, path
   if (isDir) {
     return (
       <div>
-        <button onClick={() => setOpen(o => !o)}
-          className="flex items-center gap-1.5 w-full text-left px-2 py-0.5 rounded transition-colors duration-100 cursor-pointer"
-          style={{
-            paddingLeft: `${8 + depth * 14}px`,
-            color: '#94a3b8',
-            fontSize: '13px'
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-          <span className="text-xs transition-transform duration-150" style={{ transform: open ? 'rotate(90deg)' : 'none', display: 'inline-block' }}>▶</span>
-          <span className="mr-1">{open ? '📂' : '📁'}</span>
-          <span className="truncate">{name}</span>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex items-center gap-1.5 w-full text-left py-1 pr-2 rounded-md lv-btn-ghost cursor-pointer text-[13px]"
+          style={{ paddingLeft: `${8 + depth * 14}px`, color: 'var(--ink-secondary)' }}
+        >
+          <ChevronRight
+            size={13}
+            strokeWidth={2}
+            className="shrink-0 transition-transform duration-150"
+            style={{
+              transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
+              color: 'var(--ink-muted)',
+            }}
+          />
+          {open ? (
+            <FolderOpen size={14} strokeWidth={1.8} className="shrink-0" style={{ color: '#b45309' }} />
+          ) : (
+            <Folder size={14} strokeWidth={1.8} className="shrink-0" style={{ color: '#a16207' }} />
+          )}
+          <span className="truncate font-medium">{name}</span>
         </button>
         {open && (
           <div>
-            {Object.entries(node).sort(([, a], [, b]) => {
-              const aDir = a !== null && typeof a === 'object'
-              const bDir = b !== null && typeof b === 'object'
-              return bDir - aDir
-            }).map(([childName, childNode]) => (
-              <TreeNode key={childName} name={childName} node={childNode}
-                depth={depth + 1} agentBase={agentBase} activeFile={activeFile}
-                onFileSelect={onFileSelect} path={fullPath} />
-            ))}
+            {Object.entries(node)
+              .sort(([nameA, a], [nameB, b]) => {
+                const aDir = a !== null && typeof a === 'object'
+                const bDir = b !== null && typeof b === 'object'
+                if (aDir !== bDir) return bDir - aDir
+                return nameA.localeCompare(nameB)
+              })
+              .map(([childName, childNode]) => (
+                <TreeNode
+                  key={childName}
+                  name={childName}
+                  node={childNode}
+                  depth={depth + 1}
+                  agentBase={agentBase}
+                  activeFile={activeFile}
+                  onFileSelect={onFileSelect}
+                  path={fullPath}
+                />
+              ))}
           </div>
         )}
       </div>
@@ -68,18 +143,24 @@ function TreeNode({ name, node, depth, agentBase, activeFile, onFileSelect, path
   }
 
   return (
-    <button onClick={() => onFileSelect(fullPath)}
-      className="flex items-center gap-1.5 w-full text-left px-2 py-0.5 rounded transition-all duration-100 cursor-pointer"
+    <button
+      type="button"
+      onClick={() => onFileSelect(fullPath)}
+      className="flex items-center gap-2 w-full text-left py-1 pr-2 rounded-md transition-colors cursor-pointer text-[13px]"
       style={{
-        paddingLeft: `${8 + depth * 14}px`,
-        fontSize: '13px',
-        color: isActive ? '#22d3ee' : '#94a3b8',
-        background: isActive ? 'rgba(34,211,238,0.08)' : 'transparent',
-        borderLeft: isActive ? '2px solid #22d3ee' : '2px solid transparent'
+        paddingLeft: `${24 + depth * 14}px`,
+        color: isActive ? 'var(--ink)' : 'var(--ink-secondary)',
+        background: isActive ? 'var(--bg-active)' : 'transparent',
+        fontWeight: isActive ? 600 : 400,
       }}
-      onMouseEnter={e => { if (!isActive) { e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; e.currentTarget.style.color = '#e2e8f0' } }}
-      onMouseLeave={e => { if (!isActive) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#94a3b8' } }}>
-      <span>{getIcon(name)}</span>
+      onMouseEnter={(e) => {
+        if (!isActive) e.currentTarget.style.background = 'var(--bg-hover)'
+      }}
+      onMouseLeave={(e) => {
+        if (!isActive) e.currentTarget.style.background = 'transparent'
+      }}
+    >
+      <FileTypeIcon filename={name} />
       <span className="truncate">{name}</span>
     </button>
   )
@@ -91,14 +172,15 @@ export default function FileExplorer({ agentBase, activeFile, onFileSelect, refr
   const [error, setError] = useState(null)
   const [tree, setTree] = useState({})
 
-  const loadFiles = useCallback(async () => {
+  const fetchFiles = useCallback(async () => {
     if (!agentBase) return
+    setLoading(true)
+    setError(null)
     try {
       const res = await fetch(`${agentBase}/list-files`)
       const data = await res.json()
       setFiles(data.files || [])
       setTree(buildTree(data.files || []))
-      setError(null)
     } catch {
       setError('Failed to load files')
     } finally {
@@ -106,77 +188,105 @@ export default function FileExplorer({ agentBase, activeFile, onFileSelect, refr
     }
   }, [agentBase])
 
-  const fetchFiles = useCallback(() => {
-    setLoading(true)
-    setError(null)
-    loadFiles()
-  }, [loadFiles])
-
   useEffect(() => {
-    let cancelled = false
     if (!agentBase) return
-    fetch(`${agentBase}/list-files`)
-      .then(res => res.json())
-      .then(data => {
+    let cancelled = false
+    const load = async () => {
+      try {
+        const res = await fetch(`${agentBase}/list-files`)
+        const data = await res.json()
         if (cancelled) return
         setFiles(data.files || [])
         setTree(buildTree(data.files || []))
         setError(null)
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setError('Failed to load files')
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
   }, [agentBase, refreshKey])
 
   return (
-    <aside className="flex flex-col h-full"
-      style={{ width: '220px', minWidth: '220px', background: '#0d1424', borderRight: '1px solid #1e2d45' }}>
-
-      <div className="flex items-center justify-between px-3 py-2 shrink-0"
-        style={{ borderBottom: '1px solid #1e2d45' }}>
-        <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#475569' }}>
-          Explorer
+    <aside
+      className="flex flex-col h-full shrink-0"
+      style={{
+        width: '236px',
+        minWidth: '210px',
+        background: 'var(--bg-surface)',
+        borderRight: '1px solid var(--border)',
+      }}
+    >
+      <div
+        className="flex items-center justify-between px-3 shrink-0"
+        style={{ height: '42px', borderBottom: '1px solid var(--border)' }}
+      >
+        <span
+          className="text-[11.5px] font-semibold uppercase tracking-wider"
+          style={{ color: 'var(--ink-muted)' }}
+        >
+          Files
         </span>
-        <button onClick={fetchFiles} className="p-1 rounded transition-colors cursor-pointer"
-          style={{ color: '#475569' }}
-          onMouseEnter={e => e.currentTarget.style.color = '#22d3ee'}
-          onMouseLeave={e => e.currentTarget.style.color = '#475569'}
-          title="Refresh">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M23 4v6h-6M1 20v-6h6"/>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-          </svg>
+        <button
+          type="button"
+          onClick={fetchFiles}
+          className="p-1.5 rounded-md lv-btn-ghost cursor-pointer"
+          title="Refresh files"
+          aria-label="Refresh files"
+        >
+          <RefreshCw size={13} strokeWidth={2} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-1">
+      <div className="flex-1 overflow-y-auto px-1.5 py-2">
         {loading ? (
-          <div className="flex items-center justify-center h-20">
-            <div className="w-4 h-4 rounded-full border-2 border-t-transparent animate-spin"
-              style={{ borderColor: '#22d3ee', borderTopColor: 'transparent' }} />
+          <div className="flex items-center justify-center h-24">
+            <Loader2 size={16} className="animate-spin" style={{ color: 'var(--ink-muted)' }} />
           </div>
         ) : error ? (
-          <div className="px-3 py-4 text-xs" style={{ color: '#ef4444' }}>{error}</div>
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-3 text-[12px]"
+            style={{ color: 'var(--status-err)' }}
+          >
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
+          </div>
         ) : (
-          Object.entries(tree).sort(([, a], [, b]) => {
-            const aDir = a !== null && typeof a === 'object'
-            const bDir = b !== null && typeof b === 'object'
-            return bDir - aDir
-          }).map(([name, node]) => (
-            <TreeNode key={name} name={name} node={node}
-              depth={0} agentBase={agentBase} activeFile={activeFile}
-              onFileSelect={onFileSelect} path="" />
-          ))
+          Object.entries(tree)
+            .sort(([nameA, a], [nameB, b]) => {
+              const aDir = a !== null && typeof a === 'object'
+              const bDir = b !== null && typeof b === 'object'
+              if (aDir !== bDir) return bDir - aDir
+              return nameA.localeCompare(nameB)
+            })
+            .map(([name, node]) => (
+              <TreeNode
+                key={name}
+                name={name}
+                node={node}
+                depth={0}
+                agentBase={agentBase}
+                activeFile={activeFile}
+                onFileSelect={onFileSelect}
+                path=""
+              />
+            ))
         )}
       </div>
 
       {!loading && files.length > 0 && (
-        <div className="px-3 py-1.5 shrink-0" style={{ borderTop: '1px solid #1e2d45' }}>
-          <span className="text-xs" style={{ color: '#334155' }}>{files.length} files</span>
+        <div
+          className="px-3 py-2 shrink-0 text-[11px]"
+          style={{
+            borderTop: '1px solid var(--border)',
+            color: 'var(--ink-muted)',
+          }}
+        >
+          {files.length} {files.length === 1 ? 'file' : 'files'}
         </div>
       )}
     </aside>

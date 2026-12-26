@@ -1,18 +1,26 @@
 import { useState, useEffect } from 'react'
+import {
+  ArrowUp,
+  ArrowUpRight,
+  FolderGit2,
+  Loader2,
+  AlertCircle,
+  Sparkles,
+  LogIn,
+} from 'lucide-react'
+import BrandLogo from './BrandLogo'
 
-const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
-  size: ((i * 7) % 4) + 2,
-  left: ((i * 19 + 7) % 96) + 2,
-  top: ((i * 23 + 11) % 94) + 3,
-  duration: 2 + (i % 3),
-  delay: (i % 4) * 0.5,
-}))
+const STARTER_IDEAS = [
+  'Portfolio Site',
+  'SaaS Landing',
+  'Task Dashboard',
+  'Pricing Page',
+]
 
 export default function SplashScreen({ onSandboxCreated }) {
   const [loading, setLoading] = useState(false)
   const [loadingProjectId, setLoadingProjectId] = useState(null)
   const [error, setError] = useState(null)
-  const [dots, setDots] = useState('')
   const [title, setTitle] = useState('')
   const [loadingStep, setLoadingStep] = useState('')
 
@@ -36,14 +44,6 @@ export default function SplashScreen({ onSandboxCreated }) {
     fetchProjects()
   }, [])
 
-  useEffect(() => {
-    if (!loading) return
-    const interval = setInterval(() => {
-      setDots(d => (d.length >= 3 ? '' : d + '.'))
-    }, 400)
-    return () => clearInterval(interval)
-  }, [loading])
-
   const handleOpenProject = async (projectId) => {
     setLoadingProjectId(projectId)
     setError(null)
@@ -52,7 +52,7 @@ export default function SplashScreen({ onSandboxCreated }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ projectId })
+        body: JSON.stringify({ projectId }),
       })
       if (!sandboxRes.ok) throw new Error(`Failed to start sandbox (${sandboxRes.status})`)
       const sandboxData = await sandboxRes.json()
@@ -77,7 +77,7 @@ export default function SplashScreen({ onSandboxCreated }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ title: projectTitle })
+        body: JSON.stringify({ title: projectTitle }),
       })
       if (!projectRes.ok) throw new Error(`Failed to create project (${projectRes.status})`)
       const projectData = await projectRes.json()
@@ -88,7 +88,7 @@ export default function SplashScreen({ onSandboxCreated }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ projectId })
+        body: JSON.stringify({ projectId }),
       })
       if (!sandboxRes.ok) throw new Error(`Failed to start sandbox (${sandboxRes.status})`)
       const sandboxData = await sandboxRes.json()
@@ -103,240 +103,284 @@ export default function SplashScreen({ onSandboxCreated }) {
   const isAnyLoading = loading || loadingProjectId !== null
 
   return (
-    <div className="relative flex flex-col items-center justify-center h-full w-full overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: `
-            linear-gradient(rgba(34,211,238,0.03) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(34,211,238,0.03) 1px, transparent 1px)
-          `,
-          backgroundSize: '40px 40px'
-        }}
-      />
-
-      <div className="absolute inset-0 pointer-events-none"
-        style={{
-          background: 'radial-gradient(ellipse 60% 50% at 50% 50%, rgba(34,211,238,0.06) 0%, transparent 70%)'
-        }}
-      />
-
-      {PARTICLES.map((p, i) => (
-        <div key={i}
-          className="absolute rounded-full opacity-20"
-          style={{
-            width: `${p.size}px`,
-            height: `${p.size}px`,
-            background: '#22d3ee',
-            left: `${p.left}%`,
-            top: `${p.top}%`,
-            animation: `pulse-glow ${p.duration}s ease-in-out infinite`,
-            animationDelay: `${p.delay}s`
-          }}
-        />
-      ))}
-
-      <div className="relative z-10 flex flex-col items-center gap-8 px-6 text-center animate-fadeIn w-full" style={{ maxWidth: '480px' }}>
-        <div className="relative">
-          <div className="w-20 h-20 rounded-2xl flex items-center justify-center"
+    <div className="lv-mesh-bg relative flex flex-col h-full w-full overflow-y-auto">
+      {/* Top minimal navigation */}
+      <header className="flex items-center justify-between px-6 py-4 shrink-0 w-full max-w-6xl mx-auto">
+        <div className="flex items-center gap-2.5">
+          <BrandLogo size={26} />
+          <span
+            className="text-[18px] font-bold"
+            style={{ color: 'var(--ink)', letterSpacing: '-0.03em' }}
+          >
+            Lovable
+          </span>
+          <span
+            className="text-[11px] font-medium px-2 py-0.5 rounded-full"
             style={{
-              background: 'linear-gradient(135deg, rgba(34,211,238,0.15), rgba(8,145,178,0.08))',
-              border: '1px solid rgba(34,211,238,0.3)',
-              boxShadow: '0 0 40px rgba(34,211,238,0.2), inset 0 1px 0 rgba(255,255,255,0.05)'
-            }}>
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <rect x="4" y="4" width="14" height="14" rx="2" fill="#22d3ee" opacity="0.9" />
-              <rect x="22" y="4" width="14" height="14" rx="2" fill="#22d3ee" opacity="0.4" />
-              <rect x="4" y="22" width="14" height="14" rx="2" fill="#22d3ee" opacity="0.4" />
-              <rect x="22" y="22" width="14" height="14" rx="2" fill="#22d3ee" opacity="0.9" />
-            </svg>
-          </div>
-          <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
-            style={{ background: '#10b981', boxShadow: '0 0 10px rgba(16,185,129,0.5)' }}>
-            <div className="w-2 h-2 rounded-full bg-white" />
-          </div>
-        </div>
-
-        <div>
-          <h1 className="text-5xl font-bold tracking-tight mb-3"
-            style={{
-              background: 'linear-gradient(135deg, #e2e8f0 0%, #94a3b8 50%, #22d3ee 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text'
-            }}>
+              background: 'rgba(28, 28, 28, 0.06)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
             Sandbox IDE
-          </h1>
-          <p className="text-lg" style={{ color: '#64748b' }}>
-            Spin up an isolated coding environment in seconds
-          </p>
+          </span>
         </div>
 
-        <div className="flex flex-wrap justify-center gap-2">
-          {['AI-Powered', 'Live Preview', 'Terminal Access', 'File Explorer'].map(f => (
-            <span key={f} className="px-3 py-1 text-xs font-medium rounded-full"
+        <a
+          href="/api/auth/google"
+          className="lv-btn-surface inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-medium no-underline"
+        >
+          <LogIn size={14} strokeWidth={2} />
+          <span>Sign in with Google</span>
+        </a>
+      </header>
+
+      {/* Main centered hero */}
+      <main className="flex-1 flex flex-col items-center justify-center px-5 pb-16 pt-6 w-full max-w-3xl mx-auto">
+        <div className="w-full flex flex-col items-center text-center animate-fadeIn">
+          {/* Editorial display headline */}
+          <h1
+            className="text-[40px] sm:text-[54px] font-semibold leading-[1.08] mb-3.5"
+            style={{ color: 'var(--ink)', letterSpacing: '-0.035em' }}
+          >
+            Build something{' '}
+            <span
               style={{
-                background: 'rgba(34,211,238,0.08)',
-                border: '1px solid rgba(34,211,238,0.2)',
-                color: '#94a3b8'
-              }}>
-              {f}
+                background: 'linear-gradient(120deg, #FE7B02 0%, #FF0178 52%, #4B73FF 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
+              }}
+            >
+              Lovable
             </span>
-          ))}
-        </div>
+          </h1>
 
-        {!isAnyLoading && (
-          <>
-            {projectsLoading ? (
-              <div className="w-full flex justify-center py-2">
-                <div className="w-4 h-4 rounded-full border-2 border-t-transparent"
-                  style={{ borderColor: 'rgba(34,211,238,0.4)', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
+          <p
+            className="text-[16px] sm:text-[18px] mb-9 max-w-2xl leading-relaxed"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            Spin up an isolated React sandbox and build apps with AI.
+          </p>
+
+          {/* Tactile Composer Card */}
+          {!isAnyLoading ? (
+            <div className="w-full max-w-xl">
+              <div
+                className="w-full rounded-2xl p-3.5 transition-all"
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-strong)',
+                  boxShadow: 'var(--shadow-composer)',
+                }}
+                onFocusCapture={(e) => {
+                  e.currentTarget.style.borderColor = 'var(--border-focus)'
+                }}
+                onBlurCapture={(e) => {
+                  e.currentTarget.style.borderColor = 'var(--border-strong)'
+                }}
+              >
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value)
+                    setError(null)
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                  placeholder="Name your new project…"
+                  aria-label="New project name"
+                  className="w-full bg-transparent outline-none px-2 py-2 text-[16px]"
+                  style={{ color: 'var(--ink)' }}
+                  autoFocus={projects.length === 0}
+                />
+
+                <div className="flex items-center justify-between pt-3 px-1">
+                  <div
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium"
+                    style={{
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--ink-secondary)',
+                    }}
+                  >
+                    <Sparkles size={13} strokeWidth={2} style={{ color: '#FF0178' }} />
+                    <span>React + Vite Sandbox</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCreate}
+                    disabled={!title.trim()}
+                    className="lv-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-[13px] font-medium cursor-pointer"
+                    aria-label="Create new project"
+                  >
+                    <span>Create</span>
+                    <ArrowUp size={15} strokeWidth={2.4} />
+                  </button>
+                </div>
               </div>
-            ) : projects.length > 0 && (
-              <div className="w-full" style={{ maxWidth: '420px' }}>
-                <p className="text-xs font-medium uppercase tracking-widest mb-3 text-left" style={{ color: '#475569' }}>
+
+              {/* Starter suggestion pills */}
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                {STARTER_IDEAS.map((idea) => (
+                  <button
+                    key={idea}
+                    type="button"
+                    onClick={() => {
+                      setTitle(idea)
+                      setError(null)
+                    }}
+                    className="px-3 py-1.5 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors"
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.72)',
+                      border: '1px solid var(--border-strong)',
+                      color: 'var(--ink-secondary)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = '#ffffff'
+                      e.currentTarget.style.color = 'var(--ink)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'rgba(255, 255, 255, 0.72)'
+                      e.currentTarget.style.color = 'var(--ink-secondary)'
+                    }}
+                  >
+                    {idea}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div
+              className="flex flex-col items-center gap-3 px-8 py-6 rounded-2xl w-full max-w-sm"
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-strong)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
+              <Loader2
+                size={24}
+                className="animate-spin"
+                style={{ color: 'var(--ink)' }}
+              />
+              <div className="text-[14.5px] font-semibold" style={{ color: 'var(--ink)' }}>
+                {loadingProjectId
+                  ? 'Starting sandbox…'
+                  : loadingStep === 'project'
+                    ? 'Creating project…'
+                    : 'Spinning up workspace…'}
+              </div>
+              <p className="text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                Provisioning your isolated Kubernetes Pod
+              </p>
+            </div>
+          )}
+
+          {/* Error banner */}
+          {error && (
+            <div
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium"
+              style={{
+                background: 'var(--status-err-bg)',
+                border: '1px solid rgba(220, 38, 38, 0.25)',
+                color: 'var(--status-err)',
+              }}
+            >
+              <AlertCircle size={15} strokeWidth={2} className="shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Recent Projects Grid */}
+          {!isAnyLoading && (projectsLoading || projects.length > 0) && (
+            <section className="w-full max-w-2xl mt-12 text-left">
+              <div className="flex items-center justify-between mb-3 px-1">
+                <h2
+                  className="text-[12px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
                   Recent Projects
-                </p>
-                <div className="flex flex-col gap-2">
-                  {projects.map(project => (
+                </h2>
+                {!projectsLoading && (
+                  <span className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                    {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+                  </span>
+                )}
+              </div>
+
+              {projectsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2
+                    size={18}
+                    className="animate-spin"
+                    style={{ color: 'var(--ink-muted)' }}
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {projects.map((project) => (
                     <button
                       key={project._id}
+                      type="button"
                       onClick={() => handleOpenProject(project._id)}
                       disabled={isAnyLoading}
-                      className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-left transition-all duration-200 cursor-pointer group"
+                      className="group flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl text-left cursor-pointer transition-all"
                       style={{
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid #1e2d45',
+                        background: 'rgba(252, 251, 248, 0.88)',
+                        border: '1px solid var(--border-strong)',
+                        boxShadow: 'var(--shadow-pill)',
                       }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.background = 'rgba(34,211,238,0.05)'
-                        e.currentTarget.style.borderColor = 'rgba(34,211,238,0.25)'
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = '#ffffff'
+                        e.currentTarget.style.borderColor = 'rgba(28, 28, 28, 0.28)'
                       }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.background = 'rgba(255,255,255,0.03)'
-                        e.currentTarget.style.borderColor = '#1e2d45'
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(252, 251, 248, 0.88)'
+                        e.currentTarget.style.borderColor = 'var(--border-strong)'
                       }}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ background: 'rgba(34,211,238,0.08)', border: '1px solid rgba(34,211,238,0.15)' }}>
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2">
-                            <rect x="3" y="3" width="7" height="7" rx="1"/>
-                            <rect x="14" y="3" width="7" height="7" rx="1"/>
-                            <rect x="3" y="14" width="7" height="7" rx="1"/>
-                            <rect x="14" y="14" width="7" height="7" rx="1"/>
-                          </svg>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                          style={{
+                            background: 'var(--bg-subtle)',
+                            border: '1px solid var(--border)',
+                            color: 'var(--ink-secondary)',
+                          }}
+                        >
+                          <FolderGit2 size={16} strokeWidth={1.9} />
                         </div>
-                        <span className="text-sm font-medium" style={{ color: '#cbd5e1' }}>{project.title}</span>
+                        <span
+                          className="text-[14px] font-medium truncate"
+                          style={{ color: 'var(--ink)' }}
+                        >
+                          {project.title}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {loadingProjectId === project._id ? (
-                          <div className="w-4 h-4 rounded-full border-2 border-t-transparent"
-                            style={{ borderColor: '#22d3ee', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
-                        ) : (
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2"
-                            style={{ transition: 'stroke 0.2s' }}
-                            className="group-hover:stroke-cyan-400">
-                            <polygon points="5 3 19 12 5 21 5 3"/>
-                          </svg>
-                        )}
-                      </div>
+
+                      {loadingProjectId === project._id ? (
+                        <Loader2
+                          size={15}
+                          className="animate-spin shrink-0"
+                          style={{ color: 'var(--ink-muted)' }}
+                        />
+                      ) : (
+                        <ArrowUpRight
+                          size={16}
+                          strokeWidth={2}
+                          className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                          style={{ color: 'var(--ink-muted)' }}
+                        />
+                      )}
                     </button>
                   ))}
                 </div>
-
-                <div className="flex items-center gap-3 my-5">
-                  <div className="flex-1 h-px" style={{ background: '#1e2d45' }} />
-                  <span className="text-xs" style={{ color: '#334155' }}>or create new</span>
-                  <div className="flex-1 h-px" style={{ background: '#1e2d45' }} />
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {!isAnyLoading ? (
-          <div className="flex flex-col items-center gap-4 w-full" style={{ maxWidth: '420px' }}>
-            <div className="w-full rounded-xl overflow-hidden"
-              style={{
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(34,211,238,0.2)',
-                transition: 'border-color 0.2s'
-              }}
-              onFocusCapture={e => e.currentTarget.style.borderColor = 'rgba(34,211,238,0.5)'}
-              onBlurCapture={e => e.currentTarget.style.borderColor = 'rgba(34,211,238,0.2)'}
-            >
-              <input
-                type="text"
-                value={title}
-                onChange={e => { setTitle(e.target.value); setError(null) }}
-                onKeyDown={e => e.key === 'Enter' && handleCreate()}
-                placeholder="New project name…"
-                className="w-full outline-none bg-transparent px-5 py-3.5 text-sm"
-                style={{ color: '#e2e8f0', caretColor: '#22d3ee' }}
-                autoFocus={projects.length === 0}
-              />
-            </div>
-            <button onClick={handleCreate}
-              className="group relative w-full py-4 rounded-xl text-base font-semibold transition-all duration-300 cursor-pointer"
-              style={{
-                background: 'linear-gradient(135deg, #22d3ee, #0891b2)',
-                color: '#070b14',
-                boxShadow: '0 0 30px rgba(34,211,238,0.3), 0 4px 20px rgba(0,0,0,0.3)'
-              }}
-              onMouseEnter={e => e.currentTarget.style.boxShadow = '0 0 50px rgba(34,211,238,0.5), 0 4px 30px rgba(0,0,0,0.4)'}
-              onMouseLeave={e => e.currentTarget.style.boxShadow = '0 0 30px rgba(34,211,238,0.3), 0 4px 20px rgba(0,0,0,0.3)'}
-            >
-              <span className="flex items-center justify-center gap-2">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="12" y1="5" x2="12" y2="19" />
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-                Create New Project
-              </span>
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-4">
-            <div className="flex items-center gap-3 px-8 py-4 rounded-xl"
-              style={{
-                background: 'rgba(34,211,238,0.06)',
-                border: '1px solid rgba(34,211,238,0.2)'
-              }}>
-              <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin"
-                style={{ borderColor: '#22d3ee', borderTopColor: 'transparent' }} />
-              <span className="text-sm font-medium" style={{ color: '#94a3b8' }}>
-                {loadingProjectId
-                  ? `Starting sandbox${dots}`
-                  : loadingStep === 'project'
-                    ? `Creating project${dots}`
-                    : `Starting sandbox${dots}`}
-              </span>
-            </div>
-            <p className="text-xs" style={{ color: '#475569' }}>
-              {loadingProjectId
-                ? 'Spinning up your isolated environment…'
-                : loadingStep === 'project'
-                  ? 'Registering your project…'
-                  : 'Spinning up your isolated environment…'}
-            </p>
-          </div>
-        )}
-
-        {error && (
-          <div className="px-5 py-3 rounded-lg text-sm"
-            style={{
-              background: 'rgba(239,68,68,0.1)',
-              border: '1px solid rgba(239,68,68,0.3)',
-              color: '#fca5a5'
-            }}>
-            ⚠ {error}
-          </div>
-        )}
-      </div>
-
-      <div className="absolute bottom-6 text-xs" style={{ color: '#334155' }}>
-        Powered by AI • Isolated Runtime • Zero Config
-      </div>
+              )}
+            </section>
+          )}
+        </div>
+      </main>
     </div>
   )
 }

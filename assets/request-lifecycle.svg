@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 440" width="1160" height="440" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif">
+  <defs>
+    <pattern id="dotgrid3" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#cbd5e1" opacity="0.55"/>
+    </pattern>
+    <filter id="sh3" x="-5%" y="-5%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="a3-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="a3-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="a3-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="a3-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1160" height="440" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1160" height="440" rx="16" fill="url(#dotgrid3)"/>
+
+  <!-- Header -->
+  <text x="38" y="42" font-size="21" font-weight="800" fill="#0f172a" letter-spacing="-0.3">AI Code Generation &amp; Live Reload Pipeline</text>
+  <text x="38" y="63" font-size="12" fill="#475569">How a single prompt in AiChat.jsx becomes syntax-checked code, live Vite HMR, an updated Explorer tree, and an S3 backup</text>
+
+  <!-- Step 1 -->
+  <g filter="url(#sh3)">
+    <rect x="38" y="102" width="188" height="122" rx="11" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+    <circle cx="62" cy="126" r="12" fill="#2563eb"/>
+    <text x="62" y="130" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">1</text>
+    <text x="82" y="130" font-size="11.5" font-weight="700" fill="#1e40af">User Prompt</text>
+    <text x="52" y="156" font-size="12" font-weight="700" fill="#0f172a">AiChat.jsx</text>
+    <text x="52" y="174" font-size="10.2" fill="#475569">POST /api/ai/invoke</text>
+    <text x="52" y="190" font-size="9.6" fill="#64748b">{ message,</text>
+    <text x="52" y="203" font-size="9.6" fill="#64748b">  projectId: sandboxId }</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="226" y1="163" x2="262" y2="163" stroke="#2563eb" stroke-width="2" marker-end="url(#a3-blue)"/>
+  <text x="244" y="153" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2563eb">SSE</text>
+
+  <!-- Step 2 -->
+  <g filter="url(#sh3)">
+    <rect x="266" y="102" width="212" height="122" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+    <circle cx="290" cy="126" r="12" fill="#059669"/>
+    <text x="290" y="130" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">2</text>
+    <text x="310" y="130" font-size="11.5" font-weight="700" fill="#065f46">ReAct Agent</text>
+    <text x="280" y="156" font-size="12" font-weight="700" fill="#0f172a">ai-orchestration</text>
+    <text x="280" y="174" font-size="10.2" fill="#475569">LangGraph · FrontendForge</text>
+    <text x="280" y="190" font-size="9.8" fill="#047857">Groq primary → Gemini fallback</text>
+    <text x="280" y="206" font-size="9.5" fill="#64748b">recursionLimit: 100 · context.writer</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="478" y1="163" x2="514" y2="163" stroke="#059669" stroke-width="2" marker-end="url(#a3-green)"/>
+
+  <!-- Step 3 -->
+  <g filter="url(#sh3)">
+    <rect x="518" y="102" width="206" height="122" rx="11" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+    <circle cx="542" cy="126" r="12" fill="#7c3aed"/>
+    <text x="542" y="130" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">3</text>
+    <text x="562" y="130" font-size="11.5" font-weight="700" fill="#5b21b6">Syntax Gate</text>
+    <text x="532" y="156" font-size="12" font-weight="700" fill="#0f172a">tools.js</text>
+    <text x="532" y="174" font-size="10.2" fill="#475569">normalizeWorkspacePath()</text>
+    <text x="532" y="190" font-size="9.8" fill="#6d28d9">@babel/parser + JSON.parse</text>
+    <text x="532" y="206" font-size="9.5" fill="#64748b">Error? Aborts batch &amp; retries</text>
+  </g>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="724" y1="163" x2="760" y2="163" stroke="#7c3aed" stroke-width="2" marker-end="url(#a3-purple)"/>
+  <text x="742" y="153" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">DNS</text>
+
+  <!-- Step 4 -->
+  <g filter="url(#sh3)">
+    <rect x="764" y="102" width="194" height="122" rx="11" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+    <circle cx="788" cy="126" r="12" fill="#059669"/>
+    <text x="788" y="130" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">4</text>
+    <text x="808" y="130" font-size="11.5" font-weight="700" fill="#065f46">Write Code</text>
+    <text x="778" y="156" font-size="12" font-weight="700" fill="#0f172a">sandbox/agent</text>
+    <text x="778" y="174" font-size="10.2" fill="#475569">PATCH /update-files</text>
+    <text x="778" y="190" font-size="9.8" fill="#475569">POST /create-files</text>
+    <text x="778" y="206" font-size="9.5" fill="#64748b">resolveWorkspacePath() guard</text>
+  </g>
+
+  <!-- Arrow 4 -> Workspace -->
+  <line x1="958" y1="163" x2="994" y2="163" stroke="#059669" stroke-width="2" marker-end="url(#a3-green)"/>
+
+  <!-- /workspace Pill -->
+  <g filter="url(#sh3)">
+    <rect x="998" y="114" width="124" height="98" rx="11" fill="#0f172a"/>
+    <text x="1060" y="150" text-anchor="middle" font-size="11.5" font-weight="800" fill="#e2e8f0">/workspace</text>
+    <text x="1060" y="169" text-anchor="middle" font-size="10" fill="#94a3b8">emptyDir</text>
+    <text x="1060" y="185" text-anchor="middle" font-size="9.5" fill="#cbd5e1">shared volume</text>
+  </g>
+
+  <!-- Parallel Reactions Row (Step 5A, 5B, 5C) -->
+  <rect x="36" y="256" width="388" height="20" rx="4" fill="#f8fafc"/>
+  <text x="38" y="270" font-size="10.2" font-weight="800" fill="#334155" letter-spacing="0.7">PARALLEL REACTIONS AFTER FILES LAND IN /WORKSPACE</text>
+
+  <!-- 5A: SSE Stream back to Explorer -->
+  <g filter="url(#sh3)">
+    <rect x="38" y="284" width="328" height="94" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <circle cx="64" cy="312" r="12" fill="#2563eb"/>
+    <text x="64" y="316" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">5A</text>
+    <text x="86" y="316" font-size="12" font-weight="700" fill="#1e3a8a">SSE Stream → FileExplorer Refresh</text>
+    <text x="54" y="340" font-size="10.4" fill="#1e40af">Live tool progress lines stream during steps 2–4.</text>
+    <text x="54" y="357" font-size="10.2" fill="#334155">On end, onFilesChanged() refetches GET /list-files.</text>
+  </g>
+
+  <!-- 5B: Vite HMR -->
+  <g filter="url(#sh3)">
+    <rect x="416" y="284" width="328" height="94" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+    <circle cx="442" cy="312" r="12" fill="#059669"/>
+    <text x="442" y="316" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">5B</text>
+    <text x="464" y="316" font-size="12" font-weight="700" fill="#065f46">Vite Poll (300ms) → Live HMR Push</text>
+    <text x="432" y="340" font-size="10.4" fill="#047857">template container detects writes via usePolling.</text>
+    <text x="432" y="357" font-size="10.2" fill="#334155">Pushes WS update via sandbox/router → PreviewFrame.</text>
+  </g>
+
+  <!-- 5C: S3 Backup -->
+  <g filter="url(#sh3)">
+    <rect x="794" y="284" width="328" height="94" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <circle cx="820" cy="312" r="12" fill="#d97706"/>
+    <text x="820" y="316" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">5C</text>
+    <text x="842" y="316" font-size="12" font-weight="700" fill="#92400e">chokidar Watcher → AWS S3 Backup</text>
+    <text x="810" y="340" font-size="10.4" fill="#b45309">sync-agent uploads added/changed files immediately.</text>
+    <text x="810" y="357" font-size="10.2" fill="#334155">Saved under {PROJECT_ID}/ so code survives TTL expiry.</text>
+  </g>
+
+  <!-- Connector arrows down to 5A, 5B, 5C -->
+  <path d="M 372 224 L 372 242 L 202 242 L 202 281" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#a3-blue)"/>
+  <path d="M 1060 212 L 1060 242 L 580 242 L 580 281" fill="none" stroke="#059669" stroke-width="1.6" marker-end="url(#a3-green)"/>
+  <path d="M 1060 212 L 1060 281" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#a3-amber)"/>
+  <!-- Re-draw label pill cleanly on top of connector line -->
+  <rect x="38" y="255" width="376" height="19" rx="4" fill="#f8fafc"/>
+  <text x="42" y="269" font-size="10.2" font-weight="800" fill="#334155" letter-spacing="0.6">PARALLEL REACTIONS AFTER FILES LAND IN /WORKSPACE</text>
+
+  <!-- Important caveat bar -->
+  <text x="38" y="414" font-size="10.2" fill="#64748b">Caveat: Step 4 uses direct ClusterIP DNS (bypassing sandbox/router), so AI edits alone do not reset the 20-minute Redis TTL timer.</text>
+</svg>

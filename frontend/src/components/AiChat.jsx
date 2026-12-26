@@ -1,66 +1,133 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import {
+  ArrowUp,
+  Loader2,
+  FolderSearch,
+  FileText,
+  FilePenLine,
+  FilePlus2,
+  CheckCircle2,
+  MessageSquare,
+  Sparkles,
+} from 'lucide-react'
+import BrandLogo from './BrandLogo'
 
 function TypingIndicator() {
   return (
-    <div className="flex items-center gap-1 px-3 py-2">
-      {[0, 1, 2].map(i => (
-        <div key={i} className="w-1.5 h-1.5 rounded-full"
+    <div className="flex items-center gap-1 px-1 py-1.5">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="w-1.5 h-1.5 rounded-full inline-block"
           style={{
-            background: '#22d3ee',
+            background: 'var(--ink-muted)',
             animation: 'typing-dot 1.2s ease-in-out infinite',
-            animationDelay: `${i * 0.2}s`
-          }} />
+            animationDelay: `${i * 0.18}s`,
+          }}
+        />
       ))}
     </div>
   )
 }
 
+const ACTIVITY_META = {
+  listing: { icon: FolderSearch, color: 'var(--ink-secondary)' },
+  reading: { icon: FileText, color: '#2563eb' },
+  updating: { icon: FilePenLine, color: '#d97706' },
+  creating: { icon: FilePlus2, color: '#7c3aed' },
+  success: { icon: CheckCircle2, color: '#16a34a' },
+  info: { icon: MessageSquare, color: 'var(--ink-muted)' },
+}
+
 function ActivityLog({ lines }) {
   if (!lines.length) return null
   return (
-    <div className="mt-2 rounded overflow-hidden" style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid #1e2d45' }}>
-      {lines.map((line, i) => (
-        <div key={i} className="flex items-start gap-2 px-2 py-1"
-          style={{ borderBottom: i < lines.length - 1 ? '1px solid rgba(30,45,69,0.5)' : 'none' }}>
-          <span className="text-xs shrink-0 mt-px" style={{ color: '#475569' }}>
-            {line.type === 'reading' ? '📖' : line.type === 'updating' ? '✏️' : line.type === 'success' ? '✅' : '💬'}
-          </span>
-          <span className="text-xs font-mono break-all" style={{ color: '#64748b' }}>{line.text}</span>
-        </div>
-      ))}
+    <div
+      className="mt-2.5 rounded-xl overflow-hidden"
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+      }}
+    >
+      {lines.map((line, i) => {
+        const meta = ACTIVITY_META[line.type] || ACTIVITY_META.info
+        const Icon = meta.icon
+        return (
+          <div
+            key={i}
+            className="flex items-start gap-2 px-3 py-1.5"
+            style={{
+              borderBottom: i < lines.length - 1 ? '1px solid var(--border)' : 'none',
+            }}
+          >
+            <Icon
+              size={13}
+              strokeWidth={2}
+              className="shrink-0 mt-[3px]"
+              style={{ color: meta.color }}
+            />
+            <span
+              className="text-[11.5px] leading-relaxed break-all"
+              style={{ color: 'var(--ink-secondary)', fontFamily: 'var(--font-mono)' }}
+            >
+              {line.text}
+            </span>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
 function Message({ msg }) {
   const isUser = msg.role === 'user'
-  return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} animate-fadeIn`}>
-      {!isUser && (
-        <div className="w-7 h-7 rounded-lg shrink-0 mr-2 flex items-center justify-center text-sm"
-          style={{ background: 'linear-gradient(135deg, rgba(34,211,238,0.2), rgba(8,145,178,0.1))', border: '1px solid rgba(34,211,238,0.3)', marginTop: '2px' }}>
-          ✦
+
+  if (isUser) {
+    return (
+      <div className="flex justify-end animate-fadeIn">
+        <div className="max-w-[88%]">
+          <div
+            className="px-3.5 py-2.5 rounded-2xl text-[13.5px] leading-relaxed whitespace-pre-wrap"
+            style={{
+              background: '#ebe7de',
+              color: 'var(--ink)',
+              borderBottomRightRadius: '6px',
+            }}
+          >
+            {msg.content}
+          </div>
+          <div
+            className="text-[10.5px] mt-1 px-1 text-right"
+            style={{ color: 'var(--ink-faint)' }}
+          >
+            {new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </div>
         </div>
-      )}
-      <div className="max-w-[85%]">
-        <div className="px-3 py-2 rounded-xl text-sm leading-relaxed"
-          style={isUser ? {
-            background: 'linear-gradient(135deg, rgba(34,211,238,0.15), rgba(8,145,178,0.08))',
-            border: '1px solid rgba(34,211,238,0.25)',
-            color: '#e2e8f0',
-            borderBottomRightRadius: '4px'
-          } : {
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid #1e2d45',
-            color: '#cbd5e1',
-            borderBottomLeftRadius: '4px'
-          }}>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-start gap-2.5 animate-fadeIn">
+      <div
+        className="w-6 h-6 rounded-lg shrink-0 mt-0.5 flex items-center justify-center"
+        style={{
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          boxShadow: 'var(--shadow-pill)',
+        }}
+      >
+        <BrandLogo size={14} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div
+          className="text-[13.5px] leading-[1.6] whitespace-pre-wrap"
+          style={{ color: 'var(--ink)' }}
+        >
           {msg.content}
         </div>
-        {msg.activity && msg.activity.length > 0 && (
-          <ActivityLog lines={msg.activity} />
-        )}
-        <div className="text-xs mt-1 px-1" style={{ color: '#334155' }}>
+        {msg.activity && msg.activity.length > 0 && <ActivityLog lines={msg.activity} />}
+        <div className="text-[10.5px] mt-1.5" style={{ color: 'var(--ink-faint)' }}>
           {new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </div>
       </div>
@@ -70,9 +137,13 @@ function Message({ msg }) {
 
 function parseActivityLine(line) {
   if (!line.trim()) return null
+  if (line.startsWith('Listing files')) return { type: 'listing', text: line }
   if (line.startsWith('Reading files')) return { type: 'reading', text: line }
   if (line.startsWith('Updating files')) return { type: 'updating', text: line }
-  if (line.toLowerCase().includes('success')) return { type: 'success', text: line }
+  if (line.startsWith('Creating files')) return { type: 'creating', text: line }
+  if (line.toLowerCase().includes('success') || line.toLowerCase().includes('completed')) {
+    return { type: 'success', text: line }
+  }
   return { type: 'info', text: line }
 }
 
@@ -80,10 +151,11 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: 'Hi! I can modify your sandbox project. Describe what you want to build or change, and I\'ll update the code for you.',
+      content:
+        "I'm ready to build inside your sandbox. Describe a page, component, or change and I'll inspect your files, validate syntax, and update the live preview.",
       activity: [],
-      time: Date.now()
-    }
+      time: Date.now(),
+    },
   ])
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -99,13 +171,17 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
     if (!text || streaming || !sandboxId) return
 
     setInput('')
+    if (textareaRef.current) textareaRef.current.style.height = 'auto'
     setStreaming(true)
 
     const userMsg = { role: 'user', content: text, activity: [], time: Date.now() }
-    setMessages(prev => [...prev, userMsg])
+    setMessages((prev) => [...prev, userMsg])
 
     const aiMsgId = Date.now() + 1
-    setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', content: '', activity: [], time: Date.now(), pending: true }])
+    setMessages((prev) => [
+      ...prev,
+      { id: aiMsgId, role: 'assistant', content: '', activity: [], time: Date.now(), pending: true },
+    ])
 
     let aiContent = ''
     let activityLines = []
@@ -115,7 +191,7 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ message: text, projectId: sandboxId })
+        body: JSON.stringify({ message: text, projectId: sandboxId }),
       })
 
       if (!response.ok) throw new Error(`Server error: ${response.status}`)
@@ -125,11 +201,13 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
       let buffer = ''
 
       const updateMsg = () => {
-        setMessages(prev => prev.map(m =>
-          m.id === aiMsgId
-            ? { ...m, content: aiContent || '…', activity: [...activityLines], pending: !aiContent }
-            : m
-        ))
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiMsgId
+              ? { ...m, content: aiContent || 'Working on your changes…', activity: [...activityLines], pending: !aiContent }
+              : m,
+          ),
+        )
       }
 
       while (true) {
@@ -158,25 +236,29 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
       }
 
       if (!aiContent) {
-        const updates = activityLines.filter(l => l.type === 'success')
+        const updates = activityLines.filter((l) => l.type === 'success')
         aiContent = updates.length
-          ? 'Done! Files have been updated successfully.'
+          ? 'Done! Your files have been updated and the preview is refreshing.'
           : 'Changes applied to your project.'
       }
 
-      setMessages(prev => prev.map(m =>
-        m.id === aiMsgId
-          ? { ...m, content: aiContent, activity: activityLines, pending: false }
-          : m
-      ))
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === aiMsgId
+            ? { ...m, content: aiContent, activity: activityLines, pending: false }
+            : m,
+        ),
+      )
 
       onFilesChanged?.()
     } catch (err) {
-      setMessages(prev => prev.map(m =>
-        m.id === aiMsgId
-          ? { ...m, content: `Error: ${err.message}`, activity: activityLines, pending: false }
-          : m
-      ))
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === aiMsgId
+            ? { ...m, content: `Error: ${err.message}`, activity: activityLines, pending: false }
+            : m,
+        ),
+      )
     } finally {
       setStreaming(false)
     }
@@ -190,37 +272,56 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
   }
 
   return (
-    <div className="flex flex-col h-full"
-      style={{ background: '#0d1424', borderLeft: '1px solid #1e2d45' }}>
-
-      <div className="flex items-center gap-2 px-4 py-3 shrink-0"
-        style={{ borderBottom: '1px solid #1e2d45' }}>
-        <div className="w-6 h-6 rounded flex items-center justify-center text-sm"
-          style={{ background: 'linear-gradient(135deg, rgba(34,211,238,0.2), rgba(8,145,178,0.1))', border: '1px solid rgba(34,211,238,0.3)' }}>
-          ✦
+    <aside
+      className="flex flex-col h-full w-full"
+      style={{
+        background: 'var(--bg-canvas)',
+        borderRight: '1px solid var(--border)',
+      }}
+    >
+      {/* Header */}
+      <div
+        className="flex items-center justify-between px-4 shrink-0"
+        style={{ height: '42px', borderBottom: '1px solid var(--border)' }}
+      >
+        <div className="flex items-center gap-2">
+          <Sparkles size={14} strokeWidth={2} style={{ color: '#FF0178' }} />
+          <span className="text-[13px] font-semibold" style={{ color: 'var(--ink)' }}>
+            Chat
+          </span>
         </div>
-        <div>
-          <h2 className="text-sm font-semibold" style={{ color: '#e2e8f0' }}>AI Assistant</h2>
-          <p className="text-xs" style={{ color: '#475569' }}>Powered by AI</p>
-        </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#10b981', boxShadow: '0 0 6px #10b981' }} />
-          <span className="text-xs" style={{ color: '#475569' }}>Active</span>
-        </div>
+        <span
+          className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+          style={{
+            background: streaming ? 'rgba(255, 1, 120, 0.08)' : 'var(--bg-subtle)',
+            color: streaming ? '#be123c' : 'var(--ink-muted)',
+          }}
+        >
+          {streaming ? 'Building…' : 'Idle'}
+        </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-4">
+      {/* Messages list */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-5">
         {messages.map((msg, i) => (
           <div key={msg.id || i}>
             {msg.pending && !msg.content ? (
-              <div className="flex justify-start">
-                <div className="w-7 h-7 rounded-lg shrink-0 mr-2 flex items-center justify-center text-sm"
-                  style={{ background: 'linear-gradient(135deg, rgba(34,211,238,0.2), rgba(8,145,178,0.1))', border: '1px solid rgba(34,211,238,0.3)', marginTop: '2px' }}>
-                  ✦
+              <div className="flex items-start gap-2.5">
+                <div
+                  className="w-6 h-6 rounded-lg shrink-0 mt-0.5 flex items-center justify-center"
+                  style={{
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border)',
+                    boxShadow: 'var(--shadow-pill)',
+                  }}
+                >
+                  <BrandLogo size={14} />
                 </div>
-                <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid #1e2d45' }}>
+                <div className="flex-1 min-w-0">
                   <TypingIndicator />
-                  {msg.activity && msg.activity.length > 0 && <ActivityLog lines={msg.activity} />}
+                  {msg.activity && msg.activity.length > 0 && (
+                    <ActivityLog lines={msg.activity} />
+                  )}
                 </div>
               </div>
             ) : (
@@ -231,63 +332,62 @@ export default function AiChat({ sandboxId, onFilesChanged }) {
         <div ref={bottomRef} />
       </div>
 
-      <div className="shrink-0 px-3 pb-3 pt-2"
-        style={{ borderTop: '1px solid #1e2d45' }}>
-        <div className="flex items-end gap-2 rounded-xl p-2"
+      {/* Tactile bottom composer */}
+      <div className="shrink-0 px-3 pb-3 pt-2">
+        <div
+          className="rounded-2xl p-2.5 transition-all"
           style={{
-            background: '#070b14',
-            border: '1px solid #1e2d45',
-            transition: 'border-color 0.2s'
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-card)',
           }}
-          onFocusCapture={e => e.currentTarget.style.borderColor = 'rgba(34,211,238,0.4)'}
-          onBlurCapture={e => e.currentTarget.style.borderColor = '#1e2d45'}>
+          onFocusCapture={(e) => {
+            e.currentTarget.style.borderColor = 'var(--border-focus)'
+          }}
+          onBlurCapture={(e) => {
+            e.currentTarget.style.borderColor = 'var(--border-strong)'
+          }}
+        >
           <textarea
             ref={textareaRef}
             value={input}
-            onChange={e => setInput(e.target.value)}
+            onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={sandboxId ? 'Describe what you want to build…' : 'Create a sandbox first…'}
+            placeholder={sandboxId ? 'Ask Lovable to build or edit…' : 'Create a sandbox first…'}
             disabled={!sandboxId || streaming}
-            rows={1}
-            className="flex-1 resize-none text-sm outline-none bg-transparent"
+            rows={2}
+            className="w-full resize-none text-[13.5px] outline-none bg-transparent px-1.5 py-1"
             style={{
-              color: '#e2e8f0',
-              caretColor: '#22d3ee',
-              maxHeight: '120px',
+              color: 'var(--ink)',
+              maxHeight: '140px',
               lineHeight: '1.5',
-              fontFamily: 'inherit'
             }}
-            onInput={e => {
+            onInput={(e) => {
               e.target.style.height = 'auto'
-              e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'
+              e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'
             }}
           />
-          <button
-            onClick={sendMessage}
-            disabled={!input.trim() || !sandboxId || streaming}
-            className="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 cursor-pointer"
-            style={{
-              background: input.trim() && sandboxId && !streaming
-                ? 'linear-gradient(135deg, #22d3ee, #0891b2)'
-                : 'rgba(255,255,255,0.06)',
-              color: input.trim() && sandboxId && !streaming ? '#070b14' : '#334155',
-              boxShadow: input.trim() && sandboxId && !streaming ? '0 0 15px rgba(34,211,238,0.3)' : 'none'
-            }}>
-            {streaming ? (
-              <div className="w-4 h-4 rounded-full border-2 border-t-transparent"
-                style={{ borderColor: '#22d3ee', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="22" y1="2" x2="11" y2="13"/>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-              </svg>
-            )}
-          </button>
+
+          <div className="flex items-center justify-between pt-1.5 px-1">
+            <span className="text-[11px]" style={{ color: 'var(--ink-faint)' }}>
+              Enter to send · Shift+Enter newline
+            </span>
+            <button
+              type="button"
+              onClick={sendMessage}
+              disabled={!input.trim() || !sandboxId || streaming}
+              aria-label="Send prompt"
+              className="lv-btn-primary w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+            >
+              {streaming ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <ArrowUp size={16} strokeWidth={2.3} />
+              )}
+            </button>
+          </div>
         </div>
-        <p className="text-xs mt-1.5 text-center" style={{ color: '#334155' }}>
-          Enter to send · Shift+Enter for newline
-        </p>
       </div>
-    </div>
+    </aside>
   )
 }

@@ -1,20 +1,31 @@
 import { useState, useEffect } from 'react'
+import { FileCode2, Copy, Check, Loader2, AlertCircle } from 'lucide-react'
 
 const LANGUAGE_MAP = {
-  js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
-  css: 'css', html: 'html', json: 'json', md: 'markdown',
-  py: 'python', sh: 'bash', yml: 'yaml', yaml: 'yaml',
+  js: 'javascript',
+  jsx: 'jsx',
+  ts: 'typescript',
+  tsx: 'tsx',
+  css: 'css',
+  html: 'html',
+  json: 'json',
+  md: 'markdown',
+  py: 'python',
+  sh: 'bash',
+  yml: 'yaml',
+  yaml: 'yaml',
 }
 
 function getLanguage(filename) {
   const ext = filename.split('.').pop()?.toLowerCase()
-  return LANGUAGE_MAP[ext] || 'plaintext'
+  return LANGUAGE_MAP[ext] || 'text'
 }
 
 export default function FileViewer({ agentBase, filePath }) {
   const [content, setContent] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!agentBase || !filePath) return
@@ -22,6 +33,7 @@ export default function FileViewer({ agentBase, filePath }) {
       setLoading(true)
       setError(null)
       setContent(null)
+      setCopied(false)
       try {
         const res = await fetch(`${agentBase}/read-files?files=${encodeURIComponent(filePath)}`)
         const data = await res.json()
@@ -41,50 +53,133 @@ export default function FileViewer({ agentBase, filePath }) {
     fetchFile()
   }, [agentBase, filePath])
 
+  const handleCopy = async () => {
+    if (content === null) return
+    try {
+      await navigator.clipboard.writeText(content)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1400)
+    } catch {
+      // Clipboard API may be unavailable
+    }
+  }
+
   if (!filePath) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-3"
-        style={{ color: '#334155' }}>
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-        </svg>
-        <p className="text-sm">Select a file from the explorer</p>
+      <div
+        className="flex flex-col items-center justify-center h-full gap-2.5 px-6 text-center"
+        style={{ background: 'var(--bg-elevated)', color: 'var(--ink-muted)' }}
+      >
+        <div
+          className="w-11 h-11 rounded-2xl flex items-center justify-center"
+          style={{
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <FileCode2 size={20} strokeWidth={1.6} />
+        </div>
+        <p className="text-[13.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
+          Select a file to inspect
+        </p>
+        <p className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+          Choose any file from the sidebar on the left
+        </p>
       </div>
     )
   }
 
+  const lines = content !== null ? content.split('\n') : []
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 px-3 shrink-0"
-        style={{ height: '36px', background: '#070b14', borderBottom: '1px solid #1e2d45' }}>
-        <div className="flex items-center gap-2 px-3 py-1 rounded-t"
-          style={{ background: '#0d1424', border: '1px solid #1e2d45', borderBottom: 'none', marginBottom: '-1px' }}>
-          <span className="text-xs" style={{ color: '#94a3b8' }}>
-            {filePath.split('/').pop()}
+    <div className="flex flex-col h-full flex-1 min-w-0" style={{ background: 'var(--bg-elevated)' }}>
+      {/* File tab header */}
+      <div
+        className="flex items-center justify-between gap-2 px-3 shrink-0"
+        style={{
+          height: '42px',
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border)',
+        }}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <FileCode2 size={14} strokeWidth={1.9} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+          <span
+            className="text-[12.5px] font-medium truncate"
+            style={{ color: 'var(--ink)', fontFamily: 'var(--font-mono)' }}
+            title={filePath}
+          >
+            {filePath}
           </span>
-          <span className="text-xs px-1 rounded"
-            style={{ background: 'rgba(34,211,238,0.08)', color: '#475569' }}>
+          <span
+            className="text-[10.5px] font-medium uppercase px-1.5 py-0.5 rounded shrink-0"
+            style={{
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border)',
+              color: 'var(--ink-muted)',
+            }}
+          >
             {getLanguage(filePath)}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          disabled={content === null || loading}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium lv-btn-ghost cursor-pointer shrink-0 disabled:opacity-40"
+        >
+          {copied ? (
+            <>
+              <Check size={13} strokeWidth={2.2} style={{ color: 'var(--status-ok)' }} />
+              <span style={{ color: 'var(--status-ok)' }}>Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy size={13} strokeWidth={1.9} />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
       </div>
 
-      <div className="flex-1 overflow-auto relative" style={{ background: '#070b14' }}>
+      {/* Code viewport */}
+      <div className="flex-1 overflow-auto relative" style={{ background: '#ffffff' }}>
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-6 h-6 rounded-full border-2 border-t-transparent"
-              style={{ borderColor: '#22d3ee', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
+            <Loader2 size={20} className="animate-spin" style={{ color: 'var(--ink-muted)' }} />
           </div>
         )}
         {error && (
-          <div className="p-6 text-sm" style={{ color: '#ef4444' }}>{error}</div>
+          <div
+            className="flex items-center gap-2 p-5 text-[13px]"
+            style={{ color: 'var(--status-err)' }}
+          >
+            <AlertCircle size={15} className="shrink-0" />
+            <span>{error}</span>
+          </div>
         )}
         {content !== null && !loading && (
-          <pre className="p-4 text-xs leading-relaxed overflow-auto h-full"
-            style={{ color: '#94a3b8', fontFamily: '"JetBrains Mono", "Fira Code", monospace', margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-            <code>{content}</code>
-          </pre>
+          <div
+            className="flex min-h-full py-3 text-[12.5px] leading-[1.65]"
+            style={{ fontFamily: 'var(--font-mono)' }}
+          >
+            <div
+              className="select-none text-right pr-3 pl-4 shrink-0"
+              style={{
+                color: 'var(--ink-faint)',
+                borderRight: '1px solid var(--border)',
+              }}
+              aria-hidden="true"
+            >
+              {lines.map((_, i) => (
+                <div key={i}>{i + 1}</div>
+              ))}
+            </div>
+            <pre className="pl-4 pr-6 m-0 whitespace-pre overflow-x-auto flex-1" style={{ color: 'var(--ink)' }}>
+              <code>{content}</code>
+            </pre>
+          </div>
         )}
       </div>
     </div>

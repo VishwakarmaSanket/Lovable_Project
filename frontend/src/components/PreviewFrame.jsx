@@ -1,77 +1,174 @@
 import { useRef, useState } from 'react'
+import {
+  Globe,
+  RotateCw,
+  ExternalLink,
+  Monitor,
+  Tablet,
+  Smartphone,
+  Loader2,
+} from 'lucide-react'
+
+const VIEWPORTS = [
+  { id: 'desktop', label: 'Desktop view', width: '100%', icon: Monitor },
+  { id: 'tablet', label: 'Tablet view', width: '768px', icon: Tablet },
+  { id: 'mobile', label: 'Mobile view', width: '390px', icon: Smartphone },
+]
 
 export default function PreviewFrame({ previewUrl }) {
   const iframeRef = useRef(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [viewport, setViewport] = useState('desktop')
 
   const handleRefresh = () => {
     setLoading(true)
-    setRefreshKey(k => k + 1)
+    setRefreshKey((k) => k + 1)
   }
 
-  return (
-    <div className="flex flex-col h-full w-full">
-      <div className="flex items-center gap-2 px-3 shrink-0"
-        style={{ height: '36px', background: '#070b14', borderBottom: '1px solid #1e2d45' }}>
+  const currentViewport = VIEWPORTS.find((v) => v.id === viewport) || VIEWPORTS[0]
 
-        <div className="flex items-center gap-1.5 mr-1">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: '#ef4444', opacity: 0.7 }} />
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: '#f59e0b', opacity: 0.7 }} />
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: '#10b981', opacity: 0.7 }} />
+  return (
+    <div
+      className="flex flex-col h-full w-full rounded-xl overflow-hidden"
+      style={{
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border-strong)',
+        boxShadow: 'var(--shadow-card)',
+      }}
+    >
+      {/* Browser chrome header */}
+      <div
+        className="flex items-center gap-2.5 px-3 shrink-0"
+        style={{
+          height: '42px',
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border)',
+        }}
+      >
+        {/* Subtle warm window dots */}
+        <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: '#e5e0d5' }} />
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: '#e5e0d5' }} />
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: '#e5e0d5' }} />
         </div>
 
-        <div className="flex-1 flex items-center px-3 rounded"
+        {/* Address bar */}
+        <div
+          className="flex-1 flex items-center gap-2 px-2.5 rounded-lg min-w-0"
           style={{
-            background: '#0d1424',
-            border: '1px solid #1e2d45',
-            height: '24px'
-          }}>
-          {loading && (
-            <div className="w-3 h-3 rounded-full border border-t-transparent mr-2 shrink-0"
-              style={{ borderColor: '#22d3ee', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
+            height: '28px',
+            background: 'var(--bg-canvas)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          {loading ? (
+            <Loader2
+              size={13}
+              className="animate-spin shrink-0"
+              style={{ color: 'var(--ink-muted)' }}
+            />
+          ) : (
+            <Globe size={13} className="shrink-0" style={{ color: 'var(--ink-muted)' }} />
           )}
-          <span className="text-xs truncate" style={{ color: '#475569', fontFamily: 'monospace' }}>
+          <span
+            className="text-[11.5px] truncate"
+            style={{ color: 'var(--ink-secondary)', fontFamily: 'var(--font-mono)' }}
+            title={previewUrl}
+          >
             {previewUrl}
           </span>
         </div>
 
-        <button onClick={handleRefresh}
-          className="p-1 rounded transition-colors cursor-pointer"
-          style={{ color: '#475569' }}
-          onMouseEnter={e => e.currentTarget.style.color = '#22d3ee'}
-          onMouseLeave={e => e.currentTarget.style.color = '#475569'}
-          title="Refresh preview">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M23 4v6h-6M1 20v-6h6"/>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-          </svg>
-        </button>
+        {/* Responsive viewport switcher */}
+        <div
+          className="hidden md:flex items-center gap-0.5 p-0.5 rounded-lg shrink-0"
+          style={{
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          {VIEWPORTS.map((vp) => {
+            const Icon = vp.icon
+            const active = viewport === vp.id
+            return (
+              <button
+                key={vp.id}
+                type="button"
+                onClick={() => setViewport(vp.id)}
+                title={vp.label}
+                aria-label={vp.label}
+                className="p-1 rounded-md cursor-pointer transition-all"
+                style={
+                  active
+                    ? {
+                        background: 'var(--bg-elevated)',
+                        color: 'var(--ink)',
+                        boxShadow: 'var(--shadow-pill)',
+                      }
+                    : { color: 'var(--ink-muted)' }
+                }
+              >
+                <Icon size={13} strokeWidth={1.9} />
+              </button>
+            )
+          })}
+        </div>
 
-        <a href={previewUrl} target="_blank" rel="noreferrer"
-          className="p-1 rounded transition-colors cursor-pointer"
-          style={{ color: '#475569' }}
-          onMouseEnter={e => e.currentTarget.style.color = '#22d3ee'}
-          onMouseLeave={e => e.currentTarget.style.color = '#475569'}
-          title="Open in new tab">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            <polyline points="15 3 21 3 21 9"/>
-            <line x1="10" y1="14" x2="21" y2="3"/>
-          </svg>
-        </a>
+        {/* Actions */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="p-1.5 rounded-lg lv-btn-ghost cursor-pointer"
+            title="Refresh preview"
+            aria-label="Refresh preview"
+          >
+            <RotateCw size={14} strokeWidth={1.9} />
+          </button>
+          <a
+            href={previewUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="p-1.5 rounded-lg lv-btn-ghost inline-flex"
+            title="Open in new tab"
+            aria-label="Open preview in new tab"
+          >
+            <ExternalLink size={14} strokeWidth={1.9} />
+          </a>
+        </div>
       </div>
 
-      <div className="flex-1 relative">
-        <iframe
-          key={refreshKey}
-          ref={iframeRef}
-          src={previewUrl}
-          className="w-full h-full border-0"
-          style={{ background: '#fff' }}
-          title="Sandbox Preview"
-          onLoad={() => setLoading(false)}
-        />
+      {/* Preview stage */}
+      <div
+        className="flex-1 flex justify-center overflow-auto relative"
+        style={{
+          background: viewport === 'desktop' ? '#ffffff' : 'var(--bg-subtle)',
+          padding: viewport === 'desktop' ? '0' : '16px',
+        }}
+      >
+        <div
+          className="h-full relative transition-all duration-200"
+          style={{
+            width: currentViewport.width,
+            maxWidth: '100%',
+            background: '#ffffff',
+            borderRadius: viewport === 'desktop' ? '0' : '10px',
+            border: viewport === 'desktop' ? 'none' : '1px solid var(--border-strong)',
+            boxShadow: viewport === 'desktop' ? 'none' : 'var(--shadow-card)',
+            overflow: 'hidden',
+          }}
+        >
+          <iframe
+            key={refreshKey}
+            ref={iframeRef}
+            src={previewUrl}
+            className="w-full h-full border-0"
+            style={{ background: '#ffffff' }}
+            title="Sandbox Preview"
+            onLoad={() => setLoading(false)}
+          />
+        </div>
       </div>
     </div>
   )

@@ -5,22 +5,26 @@
 Spin up an isolated React + Vite workspace in its own Kubernetes Pod, chat with an AI frontend engineer that inspects and syntax-checks files before writing, preview changes live with Hot Module Replacement (HMR), and persist code across ephemeral Pod restarts via AWS S3.
 
 <p align="center">
-  <strong><a href="docs/textbook.html">Open Mobile-Friendly Docs</a></strong>
+  <a href="#system-architecture">Architecture</a>
   &nbsp;&middot;&nbsp;
-  <a href="docs/README.md">Textbook Index (Markdown)</a>
+  <a href="#inside-a-dynamic-sandbox-pod">Sandbox Pod</a>
   &nbsp;&middot;&nbsp;
-  <a href="docs/print/lovable-complete-textbook.pdf">Complete Textbook PDF (147 pp.)</a>
+  <a href="#ai-code-generation--live-reload-pipeline">AI Pipeline</a>
   &nbsp;&middot;&nbsp;
-  <a href="docs/04-guides/run-the-project.md">Local Setup Guide</a>
+  <a href="#quick-start">Quick Start</a>
+  &nbsp;&middot;&nbsp;
+  <a href="#api-quick-reference">API Reference</a>
+  &nbsp;&middot;&nbsp;
+  <a href="#security--known-limitations">Limitations</a>
 </p>
 
-> **Project status:** working multi-service prototype (commit `366a9fe` plus working-tree additions). Auth, async email notifications, MongoDB projects, dynamic sandbox Pods with Redis 20-minute TTL cleanup, live preview + HMR, AI SSE streaming, S3 sync, and the React IDE are implemented. Missing today: frontend Google login UI, Socket.IO/PTY terminal backend, `frontend` containerization, and automated tests.
+> **Project status:** working multi-service prototype. Auth, async email notifications, MongoDB projects, dynamic sandbox Pods with Redis 20-minute TTL cleanup, live preview + HMR, AI SSE streaming, S3 sync, and the React IDE are implemented. Pending: frontend Google login button, Socket.IO/PTY terminal backend, `frontend` containerization, and automated tests.
 
 ---
 
 ## System Architecture
 
-![Lovable Platform — System Architecture](docs/assets/architecture.svg)
+![Lovable Platform — System Architecture](assets/architecture.svg)
 
 Every external request enters through **NGINX Ingress** (`k8s/ingress.yml`, port `80`). Five static microservices run permanently as Kubernetes Deployments, while user workspaces run as dynamic bare Pods (`sandbox-pod-{sandboxId}`) spawned at runtime by `sandbox/server` using `resource-manager` RBAC.
 
@@ -40,21 +44,27 @@ Every external request enters through **NGINX Ingress** (`k8s/ingress.yml`, port
 
 ## Inside a Dynamic Sandbox Pod
 
-![Anatomy of a Dynamic Sandbox Pod](docs/assets/sandbox-pod.svg)
+![Anatomy of a Dynamic Sandbox Pod](assets/sandbox-pod.svg)
 
 Each session creates one `sandbox-pod-{sandboxId}` and one `sandbox-service-{sandboxId}`:
 
 1. **Boot phase (`init-container`):** Runs the `template` image first and copies pre-installed starter files (including `node_modules`) into the empty shared volume (`cp -r /workspace/. /seed/`).
 2. **Runtime phase:** `template`, `agent`, and `sync-agent` start concurrently with the exact same `emptyDir` volume mounted at `/workspace`.
-3. **Persistence vs ephemerality:** `sandboxId` (UUID v7) changes every session and dies after 20 idle minutes in Redis; `PROJECT_ID` (MongoDB `_id`) stays constant so `sync-agent` restores saved code from S3 on reopen.
+3. **Persistence vs ephemerality:** `sandboxId` (UUID v7) changes every session and is cleaned up after 20 idle minutes in Redis; `PROJECT_ID` (MongoDB `_id`) stays constant so `sync-agent` restores saved code from AWS S3 when you reopen the project.
 
 ---
 
 ## AI Code Generation & Live Reload Pipeline
 
-![AI Code Generation & Live Reload Pipeline](docs/assets/request-lifecycle.svg)
+![AI Code Generation & Live Reload Pipeline](assets/request-lifecycle.svg)
 
-When a prompt is sent from `AiChat.jsx`, `ai-orchestration` streams live progress lines over Server-Sent Events (SSE), calls `list_files` / `read_files` / `create_files` / `update_files` through LangGraph, validates every JS/JSX/TS/TSX/JSON file with `@babel/parser` before touching the sandbox, and writes directly to `sandbox-service-{sandboxId}:3000`. Vite picks up changes via polling and pushes HMR updates over WebSocket, while `sync-agent` backs them up to S3.
+When a prompt is sent from `AiChat.jsx`:
+
+1. `ai-orchestration` opens a **Server-Sent Events (SSE)** stream (`POST /api/ai/invoke`).
+2. A LangGraph ReAct agent (`FrontendForge` prompt, `recursionLimit: 100`) calls Groq primary with Google Gemini fallback via `modelFallbackMiddleware`.
+3. Every `create_files` / `update_files` call normalizes paths and validates JS/JSX/TS/TSX/JSON syntax with `@babel/parser` / `JSON.parse` — aborting the entire batch on syntax error so broken code never reaches Vite.
+4. Valid batches are sent over internal ClusterIP DNS directly to `http://sandbox-service-{sandboxId}:3000`.
+5. Vite detects changes via 300 ms polling and pushes HMR updates through `sandbox/router` (`httpxy`) to `PreviewFrame`, while `sync-agent` uploads changes to S3 and `FileExplorer` refreshes after SSE closes.
 
 ---
 
@@ -68,7 +78,7 @@ When a prompt is sent from `AiChat.jsx`, `ai-orchestration` streams live progres
 | Dynamic Pod + Service provisioning | Implemented | `sandbox/server` spawns Pod + Service + Redis TTL concurrently |
 | Idle sandbox auto-cleanup | Implemented | Redis `1200s` TTL keyspace expiry deletes Pod (`gracePeriodSeconds: 0`) & Service |
 | Wildcard live preview & HMR | Implemented | `*.preview.localhost` routed through `sandbox/router` + `httpxy` |
-| Workspace file explorer & viewer | Implemented | Read-only UI; refreshes file tree after AI edits |
+| Workspace file explorer & viewer | Implemented | Read-only code view; refreshes file tree after AI edits |
 | AI code generation (SSE) | Implemented | Groq primary, Gemini fallback, pre-write `@babel/parser` validation |
 | AWS S3 backup & restore | Implemented | Syncs adds/changes under `{PROJECT_ID}/` (deletes not yet synced) |
 | In-browser terminal | Unfinished | `frontend/Terminal.jsx` expects Socket.IO/PTY absent in `sandbox/agent` |
@@ -81,8 +91,9 @@ When a prompt is sent from `AiChat.jsx`, `ai-orchestration` streams live progres
 
 ```text
 Lovable/
+├── assets/                       # README architecture, Pod & pipeline SVG diagrams
 ├── skaffold.yaml                 # Local build (8 images) & deploy (12 manifests)
-├── frontend/                     # React 19 + Vite 8 + Tailwind 4 + xterm.js IDE
+├── frontend/                     # React 19 + Vite 8 + Tailwind 4 + Lucide + xterm.js IDE
 ├── auth/                         # Express 5 + Passport Google OAuth2 + JWT + amqplib
 ├── notification/                 # Express 5 + amqplib consumer + Nodemailer Gmail
 ├── ai-orchestration/             # Express 5 + LangChain/LangGraph + Babel parser + SSE
@@ -92,17 +103,7 @@ Lovable/
 │   ├── template/                 # Starter React + Vite app (:5173)
 │   ├── agent/                    # Workspace filesystem REST API (:3000)
 │   └── sync-agent/               # AWS S3 restore & chokidar upload sidecar
-├── k8s/                          # Deployments, ClusterIP Services, Ingress, RBAC, Secrets
-└── docs/
-    ├── textbook.html             # Self-contained, mobile-friendly HTML docs (offline-ready)
-    ├── README.md                 # Full textbook index & reading order
-    ├── assets/                   # Architecture, Pod anatomy & pipeline SVG diagrams
-    ├── 01-services/              # Deep-dive chapter per service & sandbox component
-    ├── 02-modules/               # Cross-service feature modules
-    ├── 03-project/               # Overview, architecture & end-to-end flows
-    ├── 04-guides/                # Build order, runbook, Express/K8s YAML & routing
-    ├── 05-defence/               # 28 viva Q&As, limitations & glossary
-    └── print/                    # Build scripts & A4 print-ready PDFs
+└── k8s/                          # Deployments, ClusterIP Services, Ingress & RBAC
 ```
 
 ---
@@ -110,35 +111,55 @@ Lovable/
 ## Quick Start
 
 ### Prerequisites
-- Node.js 20+ (22+ matches `sandbox/server`), Docker, `kubectl`, and **Skaffold**.
-- Local Kubernetes cluster (Docker Desktop, Minikube, or Kind) with **NGINX Ingress Controller** on port `80`.
-- Valid credentials inside `k8s/secrets.yml` (MongoDB, Redis, RabbitMQ, JWT, Google OAuth/Gmail, Groq/Gemini, AWS S3 — **never commit real secrets**).
+- Node.js 20+ (`22+` matches `sandbox/server`), Docker, `kubectl`, and **Skaffold**.
+- Local Kubernetes cluster (Docker Desktop, Minikube, or Kind) with **NGINX Ingress Controller** bound to port `80` (`127.0.0.1:80`).
+- Local `k8s/secrets.yml` *(gitignored — never commit real values)* containing:
+  - `database`: `AUTH`, `SANDBOX`, `REDIS_URL`, `RABBITMQ_URL` *(plus optional unused `AI`)*
+  - `jwt`: `JWT_SECRET` *(shared by `auth` and `sandbox/server`)*
+  - `google`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `EMAIL_USER`
+  - `ai-secret`: `GROQ_API_KEY`, `GROQ_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`
+  - `aws`: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
 
 ### 1. Apply Secrets & Start Backend Microservices
 ```powershell
 kubectl apply -f k8s/secrets.yml
 skaffold dev
 ```
-> **Image tag note:** `skaffold.yaml` tags images by SHA-256, while `sandbox/server/src/kubernetes/pod.js` requests untagged `template`, `agent`, and `sync-agent` (`:latest`). If dynamic Pods fail with `ErrImagePull`, build them directly:
+
+> **Image tag note:** `skaffold.yaml` uses `tagPolicy.sha256: {}`, while `sandbox/server/src/kubernetes/pod.js` requests untagged `template`, `agent`, and `sync-agent` (`:latest`). If dynamic Pods fail with `ErrImagePull`, build them directly:
 > ```powershell
 > docker build -t template sandbox/template
 > docker build -t agent sandbox/agent
 > docker build -t sync-agent sandbox/sync-agent
 > ```
 
-### 2. Start the Browser IDE
+### 2. Verify Static Pods
+```powershell
+kubectl get deployments,pods,services,ingress
+```
+Expect `ai-deployment` (`2/2`), `auth-deployment` (`1/1`), `notification-deployment` (`1/1`), `router-deployment` (`1/1`), `sandbox-deployment` (`1/1`), and `lovable-ingress` (`nginx`).
+
+### 3. Start the Browser IDE
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-### 3. Sign In & Launch a Sandbox
-1. Open **`http://localhost/api/auth/google`** in your browser (required until a login button is added to `SplashScreen.jsx`).
-2. After redirect to **`http://localhost:5173`**, enter a project name and click **Create New Project**.
+### 4. Sign In & Launch a Sandbox
+1. Open **`http://localhost/api/auth/google`** in your browser to sign in and receive the `token` cookie.
+2. After redirect to **`http://localhost:5173`**, enter a project name and submit.
 3. If `PreviewFrame` initially shows `502`, wait a few seconds for the Pod's `init-container` and Vite server to start, then click refresh.
 
-For full troubleshooting and exact expected outputs, see [docs/04-guides/run-the-project.md](docs/04-guides/run-the-project.md).
+### Common Errors
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `CreateContainerConfigError` | Secrets not applied (commented out in `skaffold.yaml`) | Run `kubectl apply -f k8s/secrets.yml` |
+| `ErrImagePull` on `sandbox-pod-{id}` | `pod.js` expects `:latest`, Skaffold tags `sha256` | Run `docker build -t template/agent/sync-agent ...` |
+| `auth` / `notification` `CrashLoopBackOff` | Unreachable `RABBITMQ_URL` during top-level `await` | Verify `RABBITMQ_URL` in Secret `database` |
+| `401` on project list/create | Missing or expired `token` cookie (`1h` JWT) | Visit `http://localhost/api/auth/google` |
+| `Terminal` shows `Disconnected` | Socket.IO/PTY backend not implemented yet | Use `kubectl exec -it sandbox-pod-<id> -c sandbox-container -- sh` |
 
 ---
 
@@ -162,20 +183,15 @@ For full troubleshooting and exact expected outputs, see [docs/04-guides/run-the
 
 ## Security & Known Limitations
 
-Treat Lovable as an engineering prototype rather than a hardened multi-tenant platform. Key items tracked in [docs/05-defence/limitations.md](docs/05-defence/limitations.md):
+Treat Lovable as an engineering prototype, not a hardened multi-tenant platform:
 
-- **Rotate & purge `k8s/secrets.yml`** from Git history (committed in `366a9fe` despite `.gitignore`).
-- **Missing auth** on `POST /api/ai/invoke` and `sandbox/agent` (`*.agent.localhost`).
-- **Global AWS IAM keys** injected into every sandbox Pod via `sync-agent` and no Kubernetes `NetworkPolicy` or per-user Pod quota.
-- **Contract mismatches:** `ai-orchestration`'s `projectId` expects `sandboxId`; `auth` issues a `1h` JWT inside a `7d` cookie; `k8s/ingress.yml` CORS omits `PATCH`; `vite.config.js` hard-codes `ws://` port `80` HMR; `notification` acknowledges failed email sends.
+- **Secrets hygiene:** Ensure `k8s/secrets.yml` is rotated and never present in pushed Git history (`.gitignore` only ignores untracked files).
+- **Missing auth:** `POST /api/ai/invoke` and `sandbox/agent` (`*.agent.localhost`) do not enforce JWT/ownership checks yet.
+- **Sandbox isolation:** Every sandbox Pod mounts shared `aws` IAM credentials via `sync-agent` and lacks Kubernetes `NetworkPolicy` or per-user Pod quotas.
+- **Known mismatches:** `ai-orchestration`'s `projectId` field expects `sandboxId`; `auth` issues a `1h` JWT inside a `7d` cookie; `k8s/ingress.yml` CORS omits `PATCH`; `sandbox/template/vite.config.js` hard-codes `ws://` port `80` HMR; `notification` swallows email errors and still ACKs messages; AI edits and WebSocket upgrades do not reset the 20-minute Redis TTL; `sandbox/agent` does not implement Socket.IO/PTY for `Terminal.jsx`.
 
 ---
 
-## Documentation Suite
+## License
 
-| Format | Location | Best For |
-|---|---|---|
-| **Single-file Web App** | [docs/textbook.html](docs/textbook.html) | Hosting on Netlify/Vercel/GitHub Pages or reading **offline on a phone** (search, dark mode, inline SVG diagrams) |
-| **Print-Ready PDFs** | [docs/print/](docs/print/) | Five chapter PDFs + [lovable-complete-textbook.pdf](docs/print/lovable-complete-textbook.pdf) (`147` A4 pages) |
-| **Markdown Textbook** | [docs/README.md](docs/README.md) | Reading inside GitHub or VS Code |
-| **Legacy Field Guide** | [docs/index.html](docs/index.html) | Older `2026-12-24` snapshot preserved for history |
+Prototype / educational codebase — add a `LICENSE` file before public redistribution.
